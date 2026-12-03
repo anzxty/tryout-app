@@ -1,0 +1,84 @@
+export type Subtes = "TWK" | "TIU" | "TKP";
+export type OptionLabel = "A" | "B" | "C" | "D" | "E";
+
+export interface Option {
+  label: OptionLabel;
+  text: string;
+  /** TKP only: points 1–5 for this option. */
+  points?: number;
+}
+
+export interface Question {
+  id: string;
+  subtes: Subtes;
+  subtopic: string;
+  stem: string;
+  options: Option[];
+  /** TWK/TIU only: the single correct option. */
+  correct?: OptionLabel;
+  explanation: string;
+  /** Short trick to answer quickly ("Cara Cepat"). */
+  quickTip: string;
+}
+
+export interface AnswerState {
+  choice?: OptionLabel;
+  flagged?: boolean;
+}
+
+export type Answers = Record<string, AnswerState>;
+
+export type Thresholds = Record<Subtes, number>;
+
+export interface ExamConfig {
+  /** Catalog id, e.g. "skd-1". */
+  id: string;
+  title: string;
+  durationMinutes: number;
+  thresholds: Thresholds;
+  /** Points for a correct TWK/TIU answer. */
+  correctPoints: number;
+}
+
+export interface SubtestScore {
+  subtes: Subtes;
+  score: number;
+  max: number;
+  threshold: number;
+  passed: boolean;
+  correct: number;
+  wrong: number;
+  blank: number;
+}
+
+export interface ScoreResult {
+  subtests: Record<Subtes, SubtestScore>;
+  total: number;
+  maxTotal: number;
+  passed: boolean;
+}
+
+export interface AttemptResult extends ScoreResult {
+  id: string;
+  title: string;
+  answers: Answers;
+  startedAt: number;
+  finishedAt: number;
+}
+
+export interface InProgressAttempt {
+  id: string;
+  answers: Answers;
+  current: number;
+  startedAt: number;
+  deadline: number;
+}
+
+export interface HistoryEntry {
+  date: number;
+  title: string;
+  total: number;
+  maxTotal: number;
+  passed: boolean;
+  scores: Record<Subtes, number>;
+}

@@ -1,0 +1,271 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { BookOpen, Clock, Crown, Flame, PlayCircle, Target, Trophy, TrendingUp } from "lucide-react";
+import { latihan, tryouts } from "@/data/catalog";
+import { getPlan } from "@/data/plans";
+import { freeTryoutConfig, freeTryoutQuestions } from "@/data/free-tryout";
+import { getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
+import { usePlan } from "@/lib/usePlan";
+import { SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
+import { formatDate } from "@/lib/format";
+import { EXAM_FORMAT } from "@/lib/exam-format";
+import type { AttemptResult, HistoryEntry, InProgressAttempt } from "@/lib/types";
+import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
+import { CtaButton, buttonClass } from "@/components/ui/Button";
+import { PricingCards } from "@/components/pricing/PricingCards";
+import { CatalogCard } from "./CatalogCard";
+
+/** Consecutive days (ending today or yesterday) with at least one finished tryout. */
+function dayStreak(history: HistoryEntry[]): number {
+  const days = new Set(history.map((h) => new Date(h.date).toDateString()));
+  const d = new Date();
+  if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
+  let streak = 0;
+  while (days.has(d.toDateString())) {
+    streak += 1;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+export function Dashboard() {
+  const { user, plan } = usePlan();
+  const userId = user?.id;
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [last, setLast] = useState<AttemptResult | null>(null);
+  const [inProgress, setInProgress] = useState<InProgressAttempt | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    Promise.all([getHistory(), getLatestResult(), getOpenAttempt(freeTryoutConfig.id)])
+      .then(([h, r, a]) => {
+        if (!active) return;
+        setHistory(h);
+        setLast(r);
+        setInProgress(a && a.deadline > Date.now() ? a : null);
+      })
+      .catch(() => active && setLoadError(true));
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const best = history.length ? Math.max(...history.map((h) => h.total)) : 0;
+  const avg = history.length ? Math.round(history.reduce((s, h) => s + h.total, 0) / history.length) : 0;
+  const latest = history[0];
+
+  // Weakest subtopics from the last real attempt
+  const weak = last
+    ? freeTryoutQuestions
+        .filter((q) => {
+          const c = last.answers[q.id]?.choice;
+          if (!c) return true;
+          if (q.subtes === "TKP") return (q.options.find((o) => o.label === c)?.points ?? 0) < 4;
+          return c !== q.correct;
+        })
+        .slice(0, 4)
+    : [];
+
+  const answeredInProgress = inProgress ? Object.values(inProgress.answers).filter((a) => a.choice).length : 0;
+
+  return (
+    <main className="container space-y-10 pb-20 pt-6 md:space-y-14 md:pt-10">
+      {/* Greeting */}
+      <section className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div>
+          <div className="flex flex-wrap gap-2">
+            {plan && (
+              <Badge tone={plan === "gratis" ? "grey" : "green"}>
+                {plan !== "gratis" && <Crown className="h-3 w-3" />} Paket {getPlan(plan).name}
+              </Badge>
+            )}
+            <Badge tone="grey">Target: CPNS 2026</Badge>
+          </div>
+          <h1 className="mt-3 text-3xl font-medium sm:text-5xl">Halo, {user?.name.split(" ")[0] ?? "…"} 👋</h1>
+          <p className="mt-2 text-sm text-muted">Yuk lanjutkan latihan. Konsisten sedikit setiap hari lebih baik daripada sekali banyak.</p>
+        </div>
+        <CtaButton href="/tryout" variant="green">
+          {inProgress ? "Lanjutkan Tryout" : "Mulai Tryout SKD #1"}
+        </CtaButton>
+      </section>
+
+      {loadError && (
+        <p role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-700">
+          Gagal memuat riwayat tryout. Periksa koneksi internet, lalu muat ulang halaman.
+        </p>
+      )}
+
+      {/* Stats */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { icon: BookOpen, label: "Tryout selesai", value: String(history.length) },
+          { icon: Trophy, label: "Skor terbaik", value: `${best}/75` },
+          { icon: Target, label: "Rata-rata skor", value: `${avg}/75` },
+          { icon: Flame, label: "Hari beruntun", value: String(dayStreak(history)) },
+        ].map((s) => (
+          <Card key={s.label} className="p-5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+              <s.icon className="h-5 w-5" />
+            </span>
+            <div className="mt-4 font-display text-2xl font-medium sm:text-3xl">{s.value}</div>
+            <div className="mt-1 text-xs text-muted">{s.label}</div>
+          </Card>
+        ))}
+      </section>
+
+      {/* Continue + progress */}
+      <section className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
+        <Panel className="flex flex-col p-6 sm:p-8">
+          <div className="flex items-center justify-between">
+            <Badge tone="green">Gratis</Badge>
+            <span className="flex items-center gap-1 text-xs text-muted">
+              <Clock className="h-3.5 w-3.5" /> {freeTryoutConfig.durationMinutes} menit
+            </span>
+          </div>
+          <h2 className="mt-4 text-2xl font-medium sm:text-3xl">{freeTryoutConfig.title}</h2>
+          <p className="mt-2 text-sm text-muted">
+            {EXAM_FORMAT.perSubtest.TWK} TWK · {EXAM_FORMAT.perSubtest.TIU} TIU · {EXAM_FORMAT.perSubtest.TKP} TKP, dengan pembahasan dan cara cepat di setiap soal.
+          </p>
+          {inProgress ? (
+            <div className="mt-6">
+              <div className="mb-2 flex justify-between text-xs">
+                <span className="font-semibold">Sedang dikerjakan</span>
+                <span className="text-muted">{answeredInProgress}/{freeTryoutQuestions.length} dijawab</span>
+              </div>
+              <ProgressBar value={answeredInProgress} max={freeTryoutQuestions.length} />
+            </div>
+          ) : last ? (
+            <p className="mt-6 text-sm">
+              Skor terakhir: <span className="font-semibold">{last.total}/{last.maxTotal}</span>{" "}
+              <Badge tone={last.passed ? "green" : "amber"} className="ml-1">{last.passed ? "Lulus" : "Belum lulus"}</Badge>
+            </p>
+          ) : null}
+          <div className="mt-auto flex flex-wrap gap-3 pt-8">
+            <Link href="/tryout" className={buttonClass("dark", "md")}>
+              <PlayCircle className="h-4 w-4" /> {inProgress ? "Lanjutkan" : last ? "Ulangi Tryout" : "Mulai Sekarang"}
+            </Link>
+            {last && (
+              <Link href="/hasil" className={buttonClass("outline", "md")}>
+                Lihat Pembahasan
+              </Link>
+            )}
+          </div>
+        </Panel>
+
+        <Card className="p-6 sm:p-8">
+          <div className="flex items-center justify-between">
+            <h2 className="font-sans text-base font-semibold">Skor per Subtes</h2>
+            <span className="text-[11px] text-muted">Garis hitam = ambang batas</span>
+          </div>
+          <div className="mt-6 space-y-5">
+            {SUBTESTS.map((s) => {
+              const v = latest?.scores[s] ?? 0;
+              const t = freeTryoutConfig.thresholds[s];
+              return (
+                <div key={s}>
+                  <div className="mb-2 flex items-baseline justify-between">
+                    <div>
+                      <span className="text-sm font-semibold">{s}</span>
+                      <span className="ml-2 hidden text-xs text-muted sm:inline">{SUBTEST_NAMES[s]}</span>
+                    </div>
+                    <span className={`text-sm font-semibold ${v >= t ? "text-brand-700" : "text-amber-600"}`}>{v}/25</span>
+                  </div>
+                  <ProgressBar value={v} max={25} marker={t} tone={v >= t ? "green" : "amber"} />
+                </div>
+              );
+            })}
+          </div>
+          {weak.length > 0 && (
+            <div className="mt-8 border-t border-line pt-6">
+              <h3 className="font-sans text-sm font-semibold">Perlu dipelajari lagi</h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {weak.map((q) => (
+                  <Badge key={q.id} tone="amber">{q.subtes} · {q.subtopic}</Badge>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      </section>
+
+      {/* History */}
+      <section>
+        <div className="flex items-end justify-between">
+          <h2 className="text-2xl font-medium sm:text-3xl">Riwayat Tryout</h2>
+          {history.length > 1 && history[0].total > history[1].total && (
+            <span className="flex items-center gap-1 text-xs text-brand-700">
+              <TrendingUp className="h-4 w-4" /> Skor naik {history[0].total - history[1].total} poin!
+            </span>
+          )}
+        </div>
+        <Card className="mt-5 divide-y divide-line">
+          {history.length === 0 && (
+            <div className="p-8 text-center">
+              <p className="text-sm text-muted">Belum ada riwayat. Kerjakan tryout gratis pertamamu untuk melihat skor di sini.</p>
+              <Link href="/tryout" className={buttonClass("green", "md", "mt-5")}>
+                <PlayCircle className="h-4 w-4" /> Mulai Tryout Gratis
+              </Link>
+            </div>
+          )}
+          {history.slice(0, 5).map((h, i) => (
+            <div key={`${h.date}-${i}`} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-sm font-semibold">{h.title}</div>
+                <div className="text-xs text-muted">{formatDate(h.date)}</div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                {SUBTESTS.map((s) => (
+                  <span key={s} className="text-xs text-muted">
+                    {s} <span className="font-semibold text-ink">{h.scores[s]}</span>
+                  </span>
+                ))}
+                <span className="font-display text-lg font-semibold">{h.total}/{h.maxTotal}</span>
+                <Badge tone={h.passed ? "green" : "amber"}>{h.passed ? "Lulus" : "Belum lulus"}</Badge>
+              </div>
+            </div>
+          ))}
+        </Card>
+      </section>
+
+      {/* Tryout SKD catalog */}
+      {plan && (
+        <section>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-2xl font-medium sm:text-3xl">Tryout SKD</h2>
+              <p className="mt-1 text-sm text-muted">
+                {getPlan(plan).tryouts} dari {tryouts.length} tryout terbuka di paket {getPlan(plan).name}.
+              </p>
+            </div>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {tryouts.map((t) => (
+              <CatalogCard key={t.id} item={t} plan={plan} />
+            ))}
+          </div>
+
+          <h2 className="mt-12 text-2xl font-medium sm:text-3xl">Latihan per Kategori</h2>
+          <p className="mt-1 text-sm text-muted">Latihan tanpa timer per materi, dengan jawaban langsung muncul.</p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            {latihan.map((l) => (
+              <CatalogCard key={l.id} item={l} plan={plan} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Plans */}
+      {plan && plan !== "lengkap" && (
+        <section id="harga" className="scroll-mt-20">
+          <h2 className="text-2xl font-medium sm:text-3xl">{plan === "gratis" ? "Buka Lebih Banyak Tryout" : "Upgrade ke Paket Lengkap"}</h2>
+          <p className="mt-1 text-sm text-muted">Sekali bayar, akses sampai SKD 2026.</p>
+          <PricingCards className="mt-8" />
+        </section>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,15 @@
+﻿node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+.env*.local
+.env
+.DS_Store
+
+# Local reference material (not part of the app)
+reference-1.webp
+questions-outline-2026kepmenpanrb674.pdf
+
+# Local Claude Code settings
+.claude/
