@@ -5,13 +5,13 @@ import { useEffect, useState } from "react";
 import { BookOpen, Clock, Crown, Flame, PlayCircle, Target, Trophy, TrendingUp } from "lucide-react";
 import { latihan, tryouts } from "@/data/catalog";
 import { getPlan } from "@/data/plans";
-import { freeTryoutConfig, freeTryoutQuestions } from "@/data/free-tryout";
 import { getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
 import { usePlan } from "@/lib/usePlan";
-import { SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
+import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
+import { getAttemptReview, getPublishedTryoutIds } from "@/lib/tryouts";
 import { formatDate } from "@/lib/format";
 import { EXAM_FORMAT } from "@/lib/exam-format";
-import type { AttemptResult, HistoryEntry, InProgressAttempt } from "@/lib/types";
+import type { AttemptResult, HistoryEntry, InProgressAttempt, Question } from "@/lib/types";
 import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
 import { CtaButton, buttonClass } from "@/components/ui/Button";
 import { PricingCards } from "@/components/pricing/PricingCards";
@@ -37,16 +37,21 @@ export function Dashboard() {
   const [last, setLast] = useState<AttemptResult | null>(null);
   const [inProgress, setInProgress] = useState<InProgressAttempt | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [reviewed, setReviewed] = useState<Question[]>([]);
+  const [published, setPublished] = useState<string[]>(["skd-1"]);
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    Promise.all([getHistory(), getLatestResult(), getOpenAttempt(freeTryoutConfig.id)])
-      .then(([h, r, a]) => {
+    Promise.all([getHistory(), getLatestResult(), getOpenAttempt("skd-1"), getPublishedTryoutIds()])
+      .then(async ([h, r, a, p]) => {
         if (!active) return;
         setHistory(h);
         setLast(r);
         setInProgress(a && a.deadline > Date.now() ? a : null);
+        setPublished(p);
+        const qs = r ? await getAttemptReview(r.id) : [];
+        if (active) setReviewed(qs);
       })
       .catch(() => active && setLoadError(true));
     return () => {
@@ -54,20 +59,13 @@ export function Dashboard() {
     };
   }, [userId]);
 
+  const maxScore = last?.maxTotal ?? EXAM_FORMAT.questionsPerTryout * EXAM_FORMAT.correctPoints;
   const best = history.length ? Math.max(...history.map((h) => h.total)) : 0;
   const avg = history.length ? Math.round(history.reduce((s, h) => s + h.total, 0) / history.length) : 0;
-  const latest = history[0];
 
-  // Weakest subtopics from the last real attempt
+  // Subtopics missed in the last attempt (one badge per subtopic)
   const weak = last
-    ? freeTryoutQuestions
-        .filter((q) => {
-          const c = last.answers[q.id]?.choice;
-          if (!c) return true;
-          if (q.subtes === "TKP") return (q.options.find((o) => o.label === c)?.points ?? 0) < 4;
-          return c !== q.correct;
-        })
-        .slice(0, 4)
+    ? [...new Map(reviewed.filter((q) => !isBestAnswer(q, last.answers[q.id]?.choice)).map((q) => [`${q.subtes}-${q.subtopic}`, q])).values()].slice(0, 4)
     : [];
 
   const answeredInProgress = inProgress ? Object.values(inProgress.answers).filter((a) => a.choice).length : 0;
@@ -103,8 +101,8 @@ export function Dashboard() {
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { icon: BookOpen, label: "Tryout selesai", value: String(history.length) },
-          { icon: Trophy, label: "Skor terbaik", value: `${best}/75` },
-          { icon: Target, label: "Rata-rata skor", value: `${avg}/75` },
+          { icon: Trophy, label: "Skor terbaik", value: `${best}/${maxScore}` },
+          { icon: Target, label: "Rata-rata skor", value: `${avg}/${maxScore}` },
           { icon: Flame, label: "Hari beruntun", value: String(dayStreak(history)) },
         ].map((s) => (
           <Card key={s.label} className="p-5">
@@ -123,10 +121,10 @@ export function Dashboard() {
           <div className="flex items-center justify-between">
             <Badge tone="green">Gratis</Badge>
             <span className="flex items-center gap-1 text-xs text-muted">
-              <Clock className="h-3.5 w-3.5" /> {freeTryoutConfig.durationMinutes} menit
+              <Clock className="h-3.5 w-3.5" /> {EXAM_FORMAT.minutes} menit
             </span>
           </div>
-          <h2 className="mt-4 text-2xl font-medium sm:text-3xl">{freeTryoutConfig.title}</h2>
+          <h2 className="mt-4 text-2xl font-medium sm:text-3xl">Tryout SKD #1</h2>
           <p className="mt-2 text-sm text-muted">
             {EXAM_FORMAT.perSubtest.TWK} TWK · {EXAM_FORMAT.perSubtest.TIU} TIU · {EXAM_FORMAT.perSubtest.TKP} TKP, dengan pembahasan dan cara cepat di setiap soal.
           </p>
@@ -134,9 +132,9 @@ export function Dashboard() {
             <div className="mt-6">
               <div className="mb-2 flex justify-between text-xs">
                 <span className="font-semibold">Sedang dikerjakan</span>
-                <span className="text-muted">{answeredInProgress}/{freeTryoutQuestions.length} dijawab</span>
+                <span className="text-muted">{answeredInProgress}/{EXAM_FORMAT.questionsPerTryout} dijawab</span>
               </div>
-              <ProgressBar value={answeredInProgress} max={freeTryoutQuestions.length} />
+              <ProgressBar value={answeredInProgress} max={EXAM_FORMAT.questionsPerTryout} />
             </div>
           ) : last ? (
             <p className="mt-6 text-sm">
@@ -163,8 +161,9 @@ export function Dashboard() {
           </div>
           <div className="mt-6 space-y-5">
             {SUBTESTS.map((s) => {
-              const v = latest?.scores[s] ?? 0;
-              const t = freeTryoutConfig.thresholds[s];
+              const v = last?.subtests[s].score ?? 0;
+              const t = last?.subtests[s].threshold ?? EXAM_FORMAT.thresholds[s];
+              const m = last?.subtests[s].max ?? EXAM_FORMAT.perSubtest[s] * EXAM_FORMAT.correctPoints;
               return (
                 <div key={s}>
                   <div className="mb-2 flex items-baseline justify-between">
@@ -172,9 +171,9 @@ export function Dashboard() {
                       <span className="text-sm font-semibold">{s}</span>
                       <span className="ml-2 hidden text-xs text-muted sm:inline">{SUBTEST_NAMES[s]}</span>
                     </div>
-                    <span className={`text-sm font-semibold ${v >= t ? "text-brand-700" : "text-amber-600"}`}>{v}/25</span>
+                    <span className={`text-sm font-semibold ${v >= t ? "text-brand-700" : "text-amber-600"}`}>{v}/{m}</span>
                   </div>
-                  <ProgressBar value={v} max={25} marker={t} tone={v >= t ? "green" : "amber"} />
+                  <ProgressBar value={v} max={m} marker={t} tone={v >= t ? "green" : "amber"} />
                 </div>
               );
             })}
@@ -244,7 +243,7 @@ export function Dashboard() {
           </div>
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {tryouts.map((t) => (
-              <CatalogCard key={t.id} item={t} plan={plan} />
+              <CatalogCard key={t.id} item={{ ...t, available: published.includes(t.id) }} plan={plan} />
             ))}
           </div>
 

@@ -7,7 +7,7 @@ export interface CatalogItem {
   title: string;
   subtitle: string;
   minPlan: PlanId;
-  /** False until the questions are written. */
+  /** True once the tryout is published in the question bank (the dashboard fills this in from the database). */
   available: boolean;
   href?: string;
   subtes?: Subtes;
@@ -23,7 +23,7 @@ export const tryouts: CatalogItem[] = Array.from({ length: 13 }, (_, i) => {
     subtitle: no === 1 ? "TWK · TIU · TKP" : "Variasi soal baru",
     minPlan: no === 1 ? "gratis" : no <= 6 ? "persiapan" : "lengkap",
     available: no === 1,
-    href: no === 1 ? "/tryout" : undefined,
+    href: no === 1 ? "/tryout" : `/tryout/skd-${no}`,
   };
 });
 

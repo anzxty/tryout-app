@@ -5,7 +5,7 @@ export const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 /** Routes that need a logged-in user. */
-export const PROTECTED_PREFIXES = ["/tryout", "/hasil", "/dashboard", "/checkout", "/reset-password"];
+export const PROTECTED_PREFIXES = ["/tryout", "/hasil", "/dashboard", "/checkout", "/reset-password", "/admin"];
 
 /** Auth pages a logged-in user is sent away from. */
 export const AUTH_PAGES = ["/masuk", "/daftar"];

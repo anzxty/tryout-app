@@ -36,12 +36,16 @@ Buka http://localhost:3000.
 Data akun di Supabase (semua dengan RLS, hanya pemilik yang bisa membaca): `profiles` (nama), `user_plans` + `orders` (paket & pembayaran demo), `attempts` (tryout yang sedang dikerjakan, hasil, dan riwayat). Tidak ada data akun di localStorage. Migrasi ada di `supabase/migrations/`.
 
 Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000 (#1–#13 + latihan per kategori). Sekali bayar, akses sampai SKD 2026. Ukuran tryout diatur di `lib/exam-format.ts` (15 soal sekarang, 110 soal untuk versi rilis).
+| `/admin/soal` | **Admin saja** (tabel `admins`): unduh template Excel, unggah soal (dicek per baris, disimpan hanya jika tidak ada kesalahan), buat Tryout SKD #N otomatis dari soal yang belum terpakai, terbitkan, daftar soal |
+| `/tryout/[id]` | Tryout SKD #2–#13 setelah diterbitkan |
 | `/tryout` | Ujian 15 soal (5 TWK, 5 TIU, 5 TKP), 15 menit, autosave |
 | `/hasil` | Skor per subtes, ambang batas, pembahasan + cara cepat |
 
 ## Struktur
 
-- `data/free-tryout.ts`: soal dan konfigurasi tryout gratis (ganti dengan soal asli).
+- Soal ada di Supabase (`questions`, `tryouts`), bukan di kode. Peserta menerima soal tanpa kunci (`get_tryout`); nilai dihitung di database (`submit_attempt`); kunci + pembahasan hanya untuk attempt yang sudah selesai (`get_attempt_review`).
+- `data/free-tryout.ts`: salinan soal Tryout SKD #1 untuk tes saja (jangan di-import dari kode aplikasi).
+- `lib/question-import.ts`: kolom template dan validasi unggahan.
 - `data/mock.ts`: paket tryout, testimoni (placeholder, ganti sebelum rilis), FAQ, riwayat contoh.
 - `lib/scoring.ts`: penilaian sesuai SKD 2026. Tes: `npm test`.
 - `components/ui`: komponen desain (tombol pill, kartu, badge, tab, accordion).

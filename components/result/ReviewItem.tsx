@@ -45,6 +45,10 @@ export function ReviewItem({ q, n, answer, correctPoints }: { q: Question; n: nu
       {open && (
         <div className="border-t border-line px-4 pb-6 pt-5 sm:px-6">
           <p className="whitespace-pre-line text-sm leading-relaxed text-ink sm:text-base">{q.stem}</p>
+          {q.imageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- admin-provided URLs from any host
+            <img src={q.imageUrl} alt="Gambar soal" className="mt-4 max-h-72 rounded-2xl border border-line" />
+          )}
           <div className="mt-4 space-y-2">
             {q.options.map((o) => {
               const isBest = o.label === best;
@@ -79,14 +83,18 @@ export function ReviewItem({ q, n, answer, correctPoints }: { q: Question; n: nu
             Jawabanmu: <span className="font-semibold text-ink">{choice ?? "Tidak dijawab"}</span> · Kunci: <span className="font-semibold text-brand-700">{best}</span> · Nilai: <span className="font-semibold text-ink">{pts}</span>
           </div>
 
+          {q.explanation && (
           <div className="mt-5 rounded-2xl bg-surface p-4">
             <div className="flex items-center gap-2 text-sm font-semibold"><Lightbulb className="h-4 w-4 text-brand-600" /> Pembahasan</div>
             <p className="mt-2 text-sm leading-relaxed text-muted">{q.explanation}</p>
           </div>
+          )}
+          {q.quickTip && (
           <div className="mt-3 rounded-2xl border border-violet-200 bg-violet-50 p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-violet-800"><Zap className="h-4 w-4 fill-violet-600 text-violet-600" /> Cara Cepat</div>
             <p className="mt-2 text-sm leading-relaxed text-violet-900">{q.quickTip}</p>
           </div>
+          )}
         </div>
       )}
     </div>

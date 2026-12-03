@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { SUBTESTS } from "@/lib/scoring";
-import type { Answers, Question } from "@/lib/types";
+import type { Answers, ExamQuestion } from "@/lib/types";
 
 export function QuestionNav({
   questions,
@@ -8,7 +8,7 @@ export function QuestionNav({
   current,
   onSelect,
 }: {
-  questions: Question[];
+  questions: ExamQuestion[];
   answers: Answers;
   current: number;
   onSelect: (i: number) => void;

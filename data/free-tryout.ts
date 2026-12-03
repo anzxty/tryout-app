@@ -1,6 +1,10 @@
 import type { ExamConfig, Question } from "@/lib/types";
 
 /**
+ * The original Tryout SKD #1 questions. The live copy is in Supabase (seeded by
+ * supabase/migrations/0004_question_bank.sql); this file is only used by the scoring tests.
+ * Do not import it from app code: it contains the answer key.
+ *
  * Free mini tryout: 5 TWK, 5 TIU, 5 TKP.
  * Scoring follows the 2026 SKD rules (TWK/TIU: 5 per correct; TKP: 1–5 per option).
  * Thresholds are scaled from the full SKD (65/150, 80/175, 166/225) for this 25-point-per-subtest simulation.

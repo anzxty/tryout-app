@@ -35,6 +35,7 @@ function toInProgress(r: AttemptRow): InProgressAttempt {
 function toResult(r: AttemptRow): AttemptResult {
   return {
     id: r.id,
+    tryoutId: r.tryout_id,
     title: r.title,
     subtests: r.subtests!,
     total: r.total!,
@@ -57,6 +58,7 @@ export async function getOpenAttempt(tryoutId: string): Promise<InProgressAttemp
   return data ? toInProgress(data) : null;
 }
 
+/** The database sets the title, start time and deadline from the tryout (see attempts_set_clock). */
 export async function startAttempt(tryoutId: string, title: string, durationMinutes: number): Promise<InProgressAttempt> {
   const now = Date.now();
   const { data, error } = await createClient()
@@ -84,21 +86,9 @@ export async function saveProgress(a: InProgressAttempt): Promise<void> {
   if (error) throw error;
 }
 
-export async function finishAttempt(a: InProgressAttempt, score: ScoreResult, finishedAt: number): Promise<void> {
-  const { error } = await createClient()
-    .from("attempts")
-    .update({
-      status: "finished",
-      answers: a.answers,
-      current_index: a.current,
-      finished_at: iso(finishedAt),
-      total: score.total,
-      max_total: score.maxTotal,
-      passed: score.passed,
-      subtests: score.subtests,
-    })
-    .eq("id", a.id)
-    .eq("status", "in_progress");
+/** Hands in the attempt. The database scores it against the answer key, which never reaches the browser. */
+export async function finishAttempt(a: InProgressAttempt): Promise<void> {
+  const { error } = await createClient().rpc("submit_attempt", { p_attempt: a.id, p_answers: a.answers });
   if (error) throw error;
 }
 

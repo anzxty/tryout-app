@@ -7,6 +7,7 @@ import { LogOut, Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Logo } from "./Logo";
 import { usePlan } from "@/lib/usePlan";
+import { useIsAdmin } from "@/lib/admin";
 import { getPlan } from "@/data/plans";
 import { createClient } from "@/lib/supabase/client";
 
@@ -28,8 +29,15 @@ const appLinks = [
 export function Navbar({ variant = "public" }: { variant?: "public" | "app" }) {
   const router = useRouter();
   const { user, plan } = usePlan();
+  const isAdmin = useIsAdmin(user?.id);
   const [open, setOpen] = useState(false);
-  const links = variant === "public" ? publicLinks : appLinks.filter((l) => !(plan === "lengkap" && l.label === "Paket"));
+  const links =
+    variant === "public"
+      ? publicLinks
+      : [
+          ...appLinks.filter((l) => !(plan === "lengkap" && l.label === "Paket")),
+          ...(isAdmin ? [{ href: "/admin/soal", label: "Bank Soal" }] : []),
+        ];
 
   async function logout() {
     await createClient().auth.signOut();

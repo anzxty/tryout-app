@@ -14,6 +14,8 @@ export function ExamIntro({
   onStart: () => void;
   starting?: boolean;
 }) {
+  // Every question is worth at most correctPoints (TKP: 5 for the best option).
+  const maxScore = total * config.correctPoints;
   const rules = [
     "TWK dan TIU: jawaban benar bernilai 5, salah atau kosong bernilai 0.",
     "TKP: setiap pilihan bernilai 1–5, tidak menjawab bernilai 0.",
@@ -25,14 +27,14 @@ export function ExamIntro({
     <main className="container py-8 md:py-14">
       <Panel className="mx-auto grid max-w-5xl gap-10 p-6 sm:p-10 md:grid-cols-[1.2fr_1fr] md:p-14">
         <div>
-          <Badge tone="green">Tryout Gratis</Badge>
+          <Badge tone="green">{config.id === "skd-1" ? "Tryout Gratis" : "Tryout SKD"}</Badge>
           <h1 className="mt-4 text-3xl font-medium leading-tight sm:text-5xl">{config.title}</h1>
           <p className="mt-3 text-sm text-muted">Simulasi mini SKD CPNS dengan format dan penilaian sesuai ketentuan 2026.</p>
           <div className="mt-8 grid grid-cols-3 gap-3">
             {[
               { icon: BookOpen, v: `${total}`, l: "soal" },
               { icon: Clock, v: `${config.durationMinutes}`, l: "menit" },
-              { icon: Target, v: "75", l: "skor maks" },
+              { icon: Target, v: `${maxScore}`, l: "skor maks" },
             ].map((s) => (
               <div key={s.l} className="rounded-2xl bg-white p-4">
                 <s.icon className="h-5 w-5 text-brand-600" />
@@ -59,7 +61,7 @@ export function ExamIntro({
               <Flag className="h-4 w-4 text-amber-500" /> Ambang batas simulasi
             </div>
             <p className="mt-1">
-              TWK {config.thresholds.TWK} · TIU {config.thresholds.TIU} · TKP {config.thresholds.TKP} (dari 25 per subtes). Harus lolos ketiganya.
+              TWK {config.thresholds.TWK} · TIU {config.thresholds.TIU} · TKP {config.thresholds.TKP}. Harus lolos ketiganya.
             </p>
           </div>
         </div>

@@ -4,31 +4,33 @@ import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, Loader2, X } from "lucide-react";
-import { freeTryoutConfig as config, freeTryoutQuestions as questions } from "@/data/free-tryout";
-import { scoreAttempt, SUBTEST_NAMES } from "@/lib/scoring";
+import { SUBTEST_NAMES } from "@/lib/scoring";
+import { getTryout, TryoutLockedError } from "@/lib/tryouts";
 import { finishAttempt, getOpenAttempt, saveProgress, startAttempt } from "@/lib/attempts";
 import { useUser } from "@/lib/supabase/useUser";
 import { formatClock } from "@/lib/format";
-import type { InProgressAttempt, OptionLabel } from "@/lib/types";
+import type { ExamConfig, ExamQuestion, InProgressAttempt, OptionLabel } from "@/lib/types";
 import { Logo } from "@/components/layout/Logo";
 import { Badge, Card } from "@/components/ui/primitives";
-import { Button } from "@/components/ui/Button";
+import { Button, CtaButton } from "@/components/ui/Button";
 import { ExamIntro } from "./ExamIntro";
 import { QuestionNav } from "./QuestionNav";
 import { FinishDialog } from "./FinishDialog";
 
-export function ExamPlayer() {
+export function ExamPlayer({ tryoutId = "skd-1" }: { tryoutId?: string }) {
   const { user } = useUser();
   // The middleware only lets signed-in users reach this page; wait for the session to load.
   if (!user) return <div className="min-h-screen" />;
-  return <ExamSession key={user.id} />;
+  return <ExamSession key={`${user.id}-${tryoutId}`} tryoutId={tryoutId} />;
 }
 
 const SAVE_DELAY_MS = 500;
 
-function ExamSession() {
+function ExamSession({ tryoutId }: { tryoutId: string }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
+  const [tryout, setTryout] = useState<{ config: ExamConfig; questions: ExamQuestion[] } | null>(null);
+  const [unavailable, setUnavailable] = useState<"missing" | "locked" | null>(null);
   const [attempt, setAttempt] = useState<InProgressAttempt | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -44,9 +46,8 @@ function ExamSession() {
       submitted.current = true;
       window.clearTimeout(saveTimer.current);
       setBusy(true);
-      const score = scoreAttempt(questions, a.answers, config);
       try {
-        await finishAttempt(a, score, Math.min(Date.now(), a.deadline));
+        await finishAttempt(a);
         router.push("/hasil");
       } catch {
         submitted.current = false;
@@ -60,18 +61,24 @@ function ExamSession() {
   // Restore an open attempt from the database (any device), or submit it if time ran out while away.
   useEffect(() => {
     let active = true;
-    getOpenAttempt(config.id)
-      .then((saved) => {
+    Promise.all([getTryout(tryoutId), getOpenAttempt(tryoutId)])
+      .then(([t, saved]) => {
         if (!active) return;
+        if (!t) return setUnavailable("missing");
+        setTryout(t);
         if (saved && saved.deadline > Date.now()) setAttempt(saved);
         else if (saved) void finish(saved);
       })
-      .catch(() => active && setSaveError("Gagal memuat tryout. Muat ulang halaman."))
+      .catch((e) => {
+        if (!active) return;
+        if (e instanceof TryoutLockedError) setUnavailable("locked");
+        else setSaveError("Gagal memuat tryout. Muat ulang halaman.");
+      })
       .finally(() => active && setMounted(true));
     return () => {
       active = false;
     };
-  }, [finish]);
+  }, [finish, tryoutId]);
 
   // Autosave shortly after the last change.
   const scheduleSave = (a: InProgressAttempt) => {
@@ -104,10 +111,11 @@ function ExamSession() {
     });
 
   const start = async () => {
-    if (busy) return;
+    if (busy || !tryout) return;
     setBusy(true);
     setSaveError(null);
     try {
+      const { config } = tryout;
       const a = await startAttempt(config.id, config.title, config.durationMinutes);
       setNow(Date.now());
       setAttempt(a);
@@ -119,6 +127,48 @@ function ExamSession() {
   };
 
   if (!mounted) return <div className="min-h-screen" />;
+
+  if (unavailable) {
+    return (
+      <>
+        <header className="container flex h-16 items-center">
+          <Logo />
+        </header>
+        <main className="container py-16">
+          <Card className="mx-auto max-w-lg p-8 text-center sm:p-10">
+            <h1 className="text-2xl font-medium sm:text-3xl">
+              {unavailable === "locked" ? "Tryout ini belum termasuk paketmu" : "Tryout belum tersedia"}
+            </h1>
+            <p className="mt-3 text-sm text-muted">
+              {unavailable === "locked"
+                ? "Upgrade paket untuk membuka tryout ini dan variasi soal lainnya."
+                : "Soal untuk tryout ini sedang disiapkan. Coba tryout lain dulu, ya."}
+            </p>
+            <div className="mt-8 flex justify-center">
+              <CtaButton href={unavailable === "locked" ? "/dashboard#harga" : "/dashboard"} variant="green">
+                {unavailable === "locked" ? "Lihat Paket" : "Ke Dashboard"}
+              </CtaButton>
+            </div>
+          </Card>
+        </main>
+      </>
+    );
+  }
+
+  if (!tryout) {
+    return (
+      <>
+        <header className="container flex h-16 items-center">
+          <Logo />
+        </header>
+        {saveError && (
+          <p role="alert" className="container mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{saveError}</p>
+        )}
+      </>
+    );
+  }
+
+  const { config, questions } = tryout;
 
   if (!attempt) {
     return (
@@ -193,6 +243,10 @@ function ExamSession() {
             <Badge tone="grey">{q.subtopic}</Badge>
           </div>
           <p className="mt-5 whitespace-pre-line text-base leading-relaxed text-ink sm:text-lg">{q.stem}</p>
+          {q.imageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- admin-provided URLs from any host
+            <img src={q.imageUrl} alt="Gambar soal" className="mt-5 max-h-80 rounded-2xl border border-line" />
+          )}
 
           <div className="mt-6 space-y-3" role="radiogroup" aria-label="Pilihan jawaban">
             {q.options.map((o) => {

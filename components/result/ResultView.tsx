@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Clock, Crown, RotateCcw, XCircle } from "lucide-react";
-import { freeTryoutConfig as config, freeTryoutQuestions as questions } from "@/data/free-tryout";
 import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
 import { getLatestResult } from "@/lib/attempts";
+import { getAttemptReview, tryoutHref } from "@/lib/tryouts";
+import { EXAM_FORMAT } from "@/lib/exam-format";
 import { useUser } from "@/lib/supabase/useUser";
 import { formatDuration } from "@/lib/format";
-import type { AttemptResult, Subtes } from "@/lib/types";
+import type { AttemptResult, Question, Subtes } from "@/lib/types";
 import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
 import { CtaButton, buttonClass } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
@@ -48,6 +49,7 @@ export function ResultView() {
   const { user } = useUser();
   const userId = user?.id;
   const [result, setResult] = useState<AttemptResult | null | undefined>(undefined);
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [filter, setFilter] = useState<Filter>("semua");
 
   const [loadError, setLoadError] = useState(false);
@@ -56,7 +58,12 @@ export function ResultView() {
     if (!userId) return;
     let active = true;
     getLatestResult()
-      .then((r) => active && setResult(r))
+      .then(async (r) => {
+        const qs = r ? await getAttemptReview(r.id) : [];
+        if (!active) return;
+        setQuestions(qs);
+        setResult(r);
+      })
       .catch(() => active && setLoadError(true));
     return () => {
       active = false;
@@ -180,7 +187,7 @@ export function ResultView() {
             <p className="rounded-2xl bg-surface p-6 text-center text-sm text-muted">Tidak ada soal di kategori ini.</p>
           ) : (
             filtered.map(({ q, n }) => (
-              <ReviewItem key={q.id} q={q} n={n} answer={result.answers[q.id]} correctPoints={config.correctPoints} />
+              <ReviewItem key={q.id} q={q} n={n} answer={result.answers[q.id]} correctPoints={EXAM_FORMAT.correctPoints} />
             ))
           )}
         </div>
@@ -194,7 +201,7 @@ export function ResultView() {
             <p className="mt-2 text-sm text-muted">Ulangi tryout untuk melihat perkembangan skormu.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href="/tryout" className={buttonClass("dark", "md")}>
+            <Link href={tryoutHref(result.tryoutId)} className={buttonClass("dark", "md")}>
               <RotateCcw className="h-4 w-4" /> Ulangi Tryout
             </Link>
             <Link href="/dashboard" className={buttonClass("outline", "md")}>

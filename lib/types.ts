@@ -8,12 +8,18 @@ export interface Option {
   points?: number;
 }
 
-export interface Question {
+/** A question as the player sees it during the exam: no key, no points, no explanation. */
+export interface ExamQuestion {
   id: string;
   subtes: Subtes;
   subtopic: string;
   stem: string;
   options: Option[];
+  imageUrl?: string | null;
+}
+
+/** A question with its answer key, for the review after the exam. */
+export interface Question extends ExamQuestion {
   /** TWK/TIU only: the single correct option. */
   correct?: OptionLabel;
   explanation: string;
@@ -60,6 +66,7 @@ export interface ScoreResult {
 
 export interface AttemptResult extends ScoreResult {
   id: string;
+  tryoutId: string;
   title: string;
   answers: Answers;
   startedAt: number;
