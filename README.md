@@ -1,6 +1,6 @@
 # TryoutApp
 
-Latihan SKD CPNS (TWK, TIU, TKP) dengan tampilan seperti CAT BKN. Frontend draft: landing, dashboard, tryout gratis 15 soal, dan halaman hasil + pembahasan. Data masih mock (localStorage), belum ada backend.
+Latihan SKD CPNS (TWK, TIU, TKP) dengan tampilan seperti CAT BKN: landing, dashboard, tryout gratis 110 soal / 100 menit, hasil + pembahasan, bank soal untuk admin. Data di Supabase.
 
 ## Setup Supabase (wajib untuk login)
 
@@ -35,10 +35,10 @@ Buka http://localhost:3000.
 
 Data akun di Supabase (semua dengan RLS, hanya pemilik yang bisa membaca): `profiles` (nama), `user_plans` + `orders` (paket & pembayaran demo), `attempts` (tryout yang sedang dikerjakan, hasil, dan riwayat). Tidak ada data akun di localStorage. Migrasi ada di `supabase/migrations/`.
 
-Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000 (#1–#13 + latihan per kategori). Sekali bayar, akses sampai SKD 2026. Ukuran tryout diatur di `lib/exam-format.ts` (15 soal sekarang, 110 soal untuk versi rilis).
+Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000 (#1–#13 + latihan per kategori). Sekali bayar, akses sampai SKD 2026. Format tryout (110 soal: 30 TWK, 35 TIU, 45 TKP; 100 menit; ambang batas 65/80/166) diatur di `lib/exam-format.ts` dan dipakai saat admin membuat tryout baru. Setiap tryout butuh 110 soal baru di bank soal.
 | `/dashboard/bank-soal` | **Admin saja** (tabel `admins`; `/admin/soal` diarahkan ke sini): unduh template Excel, unggah soal (dicek per baris, disimpan hanya jika tidak ada kesalahan), buat Tryout SKD #N otomatis dari soal yang belum terpakai, terbitkan, daftar soal |
 | `/tryout/[id]` | Tryout SKD #2–#13 setelah diterbitkan |
-| `/tryout` | Ujian 15 soal (5 TWK, 5 TIU, 5 TKP), 15 menit, autosave |
+| `/tryout` | Tryout SKD #1: 110 soal (30 TWK, 35 TIU, 45 TKP), 100 menit, autosave |
 | `/hasil` | Skor per subtes, ambang batas, pembahasan + cara cepat |
 
 ## Jenis pengguna

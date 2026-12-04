@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import clsx from "clsx";
-import { Check } from "lucide-react";
-import { PLANS, formatRupiah, type Plan } from "@/data/plans";
-import { planIncludes, type PlanId } from "@/lib/plan";
+import { ArrowRight, Check, CheckCircle2 } from "lucide-react";
+import { PLANS, formatRupiah, getPlan, type Plan } from "@/data/plans";
+import { LinkButton } from "@/components/ui/Button";
+import { highlightedPlan, planIncludes, type PlanId } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 
 function cta(plan: Plan, current: PlanId | null, loggedIn: boolean): { label: string; href?: string } {
@@ -14,9 +15,20 @@ function cta(plan: Plan, current: PlanId | null, loggedIn: boolean): { label: st
   return { label: current && current !== "gratis" ? "Upgrade" : "Pilih Paket", href: `/checkout/${plan.id}` };
 }
 
-function PlanCard({ plan, current, loggedIn }: { plan: Plan; current: PlanId | null; loggedIn: boolean }) {
+function PlanCard({
+  plan,
+  current,
+  loggedIn,
+  highlighted,
+}: {
+  plan: Plan;
+  current: PlanId | null;
+  loggedIn: boolean;
+  highlighted: boolean;
+}) {
   const action = cta(plan, current, loggedIn);
-  const popular = !!plan.popular;
+  const popular = highlighted;
+  const isOwn = current === plan.id;
   const btn = clsx(
     "mt-7 inline-flex h-12 w-full items-center justify-center rounded-full text-sm font-semibold transition-colors",
     !action.href
@@ -95,20 +107,57 @@ function PlanCard({ plan, current, loggedIn }: { plan: Plan; current: PlanId | n
         )}
         aria-hidden={!popular}
       >
-        {popular && "Direkomendasikan untuk kamu"}
+        {popular && (isOwn ? "Paket aktif kamu" : "Direkomendasikan untuk kamu")}
       </div>
       <div className="flex-1">{body}</div>
     </div>
   );
 }
 
-/** Three plan cards in plan order (Gratis first). The middle (popular) card is framed in green. */
+/** Shown instead of the cards to Lengkap users (and admins): nothing left to buy. */
+function FullAccessBanner({ className }: { className?: string }) {
+  const lengkap = getPlan("lengkap");
+  const items = [`${lengkap.tryouts} Tryout SKD`, "Latihan per kategori TWK, TIU, TKP", "Pembahasan + cara cepat", "Analisis subtes yang lemah"];
+  return (
+    <div className={clsx("rounded-[2rem] border border-brand-200 bg-brand-50 p-1.5 shadow-float", className)}>
+      <div className="flex flex-col gap-6 rounded-[1.6rem] bg-white p-7 sm:p-8 md:flex-row md:items-center md:justify-between md:gap-10">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1 text-xs font-semibold text-white">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Paket {lengkap.name} aktif
+          </span>
+          <h3 className="mt-4 text-2xl font-medium sm:text-3xl">Kamu sudah punya akses penuh</h3>
+          <p className="mt-2 text-sm text-muted">Semua tryout dan latihan terbuka sampai SKD 2026.</p>
+          <ul className="mt-5 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+            {items.map((f) => (
+              <li key={f} className="flex items-center gap-2.5 text-sm text-ink/80">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+                  <Check className="h-3 w-3" strokeWidth={3} />
+                </span>
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <LinkButton href="/dashboard" variant="green" size="lg" className="w-full shrink-0 md:w-auto">
+          Buka Dashboard <ArrowRight className="h-4 w-4" />
+        </LinkButton>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Three plan cards in plan order (Gratis first). The next plan up from the user's own is framed in green
+ * with the green button (logged out: Persiapan). Lengkap users get FullAccessBanner instead.
+ */
 export function PricingCards({ className }: { className?: string }) {
   const { user, plan } = usePlan();
+  if (plan === "lengkap") return <FullAccessBanner className={className} />;
+  const highlight = highlightedPlan(plan);
   return (
     <div className={clsx("grid gap-6 md:grid-cols-3 md:gap-5 lg:gap-7", className)}>
       {PLANS.map((p) => (
-        <PlanCard key={p.id} plan={p} current={plan} loggedIn={!!user} />
+        <PlanCard key={p.id} plan={p} current={plan} loggedIn={!!user} highlighted={p.id === highlight} />
       ))}
     </div>
   );

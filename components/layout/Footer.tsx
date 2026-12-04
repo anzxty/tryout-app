@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { CtaButton } from "@/components/ui/Button";
+import { EXAM_FORMAT } from "@/lib/exam-format";
 
 export function Footer() {
   return (
@@ -9,7 +10,7 @@ export function Footer() {
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-medium sm:text-4xl">Mulai Persiapan SKD Hari Ini</h2>
           <p className="mt-3 text-sm text-slate-400">
-            Kerjakan tryout gratis 15 soal dan lihat pembahasan lengkapnya dalam 15 menit.
+            Kerjakan tryout gratis {EXAM_FORMAT.questionsPerTryout} soal selama {EXAM_FORMAT.minutes} menit, lengkap dengan pembahasan.
           </p>
           <CtaButton href="/tryout" variant="light" className="mt-7">
             Mulai Tryout Gratis

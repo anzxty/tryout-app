@@ -10,7 +10,6 @@ export interface Plan {
   /** Tryout SKD available in total (including the free #1). */
   tryouts: number;
   hasLatihan: boolean;
-  popular?: boolean;
   features: string[];
   footnote: string;
 }
@@ -40,7 +39,6 @@ export const PLANS: Plan[] = [
     description: "Latihan rutin dengan variasi soal yang berbeda.",
     tryouts: 6,
     hasLatihan: false,
-    popular: true,
     features: [
       "Semua isi paket Gratis",
       "5 Tryout SKD tambahan (#2–#6)",

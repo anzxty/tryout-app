@@ -38,10 +38,10 @@ export function FinishDialog({
           </div>
         </div>
         <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
-          <Button variant="outline" className="flex-1" onClick={onCancel}>
+          <Button variant="outline" className="w-full sm:w-auto sm:flex-1" onClick={onCancel}>
             Kembali ke Soal
           </Button>
-          <Button variant="green" className="flex-1" onClick={onConfirm}>
+          <Button variant="green" className="w-full sm:w-auto sm:flex-1" onClick={onConfirm}>
             Ya, Kumpulkan
           </Button>
         </div>

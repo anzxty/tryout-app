@@ -17,10 +17,10 @@ function ExamMock() {
         <div className="flex items-center justify-between">
           <span className="rounded-full bg-brand-100 px-3 py-1 text-[11px] font-semibold text-brand-800">TIU · Deret Angka</span>
           <span className="flex items-center gap-1 rounded-full bg-ink px-3 py-1 text-[11px] font-semibold text-white">
-            <Clock className="h-3 w-3" /> 12:48
+            <Clock className="h-3 w-3" /> 78:24
           </span>
         </div>
-        <p className="mt-4 text-sm font-medium text-ink">Soal 7 dari 15</p>
+        <p className="mt-4 text-sm font-medium text-ink">Soal 38 dari 110</p>
         <p className="mt-1 font-display text-xl text-ink">2, 5, 11, 23, 47, …</p>
         <div className="mt-4 space-y-2">
           {["88", "94", "95", "96"].map((o, i) => (

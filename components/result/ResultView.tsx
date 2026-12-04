@@ -120,7 +120,7 @@ export function ResultView() {
         <div>
           <Badge tone={result.passed ? "green" : "amber"}>
             {result.passed ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-            {result.passed ? "Lulus ambang batas (simulasi)" : "Belum lulus ambang batas (simulasi)"}
+            {result.passed ? "Lulus ambang batas" : "Belum lulus ambang batas"}
           </Badge>
           <h1 className="mt-4 text-3xl font-medium leading-tight sm:text-5xl">
             {result.passed ? "Mantap! Kamu siap naik level." : "Hampir! Yuk perkuat bagian yang lemah."}

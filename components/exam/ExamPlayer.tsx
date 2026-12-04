@@ -276,6 +276,17 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
             })}
           </div>
 
+          {/* Phones/tablets: previous/next live in the bottom bar; flagging stays here. */}
+          <Button
+            variant="outline"
+            size="md"
+            onClick={toggleFlag}
+            aria-pressed={!!ans.flagged}
+            className={clsx("mt-6 w-full lg:hidden", ans.flagged && "!border-amber-400 !bg-amber-50 !text-amber-800")}
+          >
+            <Flag className="h-4 w-4" /> {ans.flagged ? "Batal Ragu" : "Ragu-ragu"}
+          </Button>
+
           <div className="mt-8 hidden items-center justify-between gap-3 lg:flex">
             <Button variant="outline" onClick={() => goTo(idx - 1)} disabled={idx === 0}>
               <ChevronLeft className="h-4 w-4" /> Sebelumnya
@@ -283,7 +294,8 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
             <Button
               variant="outline"
               onClick={toggleFlag}
-              className={clsx(ans.flagged && "border-amber-400 bg-amber-50 text-amber-800")}
+              // "!" so the flagged colours win over the outline variant's white background.
+              className={clsx(ans.flagged && "!border-amber-400 !bg-amber-50 !text-amber-800")}
             >
               <Flag className="h-4 w-4" /> {ans.flagged ? "Batal Ragu" : "Ragu-ragu"}
             </Button>
@@ -301,12 +313,13 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
 
         {/* Desktop navigator */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 rounded-3xl bg-surface p-6">
+          {/* 110 numbers are taller than the screen: the panel fits the viewport and scrolls inside. */}
+          <div className="sticky top-24 flex max-h-[calc(100vh-7rem)] flex-col rounded-3xl bg-surface p-6">
             <div className="flex items-center justify-between">
               <h2 className="font-sans text-sm font-semibold">Nomor Soal</h2>
               <span className="text-xs text-muted">{answered}/{questions.length} dijawab</span>
             </div>
-            <div className="mt-5">
+            <div className="-mx-3 mt-5 min-h-0 overflow-y-auto px-3 py-1">
               <QuestionNav questions={questions} answers={attempt.answers} current={idx} onSelect={goTo} />
             </div>
           </div>
@@ -316,28 +329,18 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
       {/* Mobile bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white p-3 lg:hidden">
         <div className="mx-auto flex max-w-xl items-center gap-2">
-          <Button variant="outline" size="md" className="w-11 px-0" onClick={() => goTo(idx - 1)} disabled={idx === 0} aria-label="Soal sebelumnya">
-            <ChevronLeft className="h-5 w-5" />
+          <Button variant="outline" size="md" className="flex-1 px-3" onClick={() => goTo(idx - 1)} disabled={idx === 0} aria-label="Soal sebelumnya">
+            <ChevronLeft className="h-4 w-4" /> Kembali
           </Button>
-          <Button
-            variant="outline"
-            size="md"
-            className={clsx("w-11 px-0", ans.flagged && "border-amber-400 bg-amber-50 text-amber-700")}
-            onClick={toggleFlag}
-            aria-label="Tandai ragu-ragu"
-            aria-pressed={!!ans.flagged}
-          >
-            <Flag className="h-5 w-5" />
-          </Button>
-          <Button variant="outline" size="md" className="flex-1" onClick={() => setSheetOpen(true)}>
+          <Button variant="outline" size="md" className="flex-1 px-3" onClick={() => setSheetOpen(true)}>
             <LayoutGrid className="h-4 w-4" /> {answered}/{questions.length}
           </Button>
           {idx < questions.length - 1 ? (
-            <Button variant="dark" size="md" className="flex-1" onClick={() => goTo(idx + 1)}>
+            <Button variant="dark" size="md" className="flex-1 px-3" onClick={() => goTo(idx + 1)}>
               Lanjut <ChevronRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button variant="green" size="md" className="flex-1" onClick={() => setConfirmOpen(true)}>
+            <Button variant="green" size="md" className="flex-1 px-3" onClick={() => setConfirmOpen(true)}>
               Selesai
             </Button>
           )}
@@ -348,19 +351,26 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
       {sheetOpen && (
         <div className="fixed inset-0 z-40 bg-ink/50 lg:hidden" onClick={() => setSheetOpen(false)}>
           <div
-            className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-white p-6"
+            className="absolute inset-x-0 bottom-0 flex max-h-[80vh] flex-col rounded-t-3xl bg-white"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-label="Daftar nomor soal"
           >
-            <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200" />
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="font-sans text-base font-semibold">Nomor Soal</h2>
-              <button onClick={() => setSheetOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface" aria-label="Tutup">
-                <X className="h-4 w-4" />
-              </button>
+            {/* Header stays put; only the numbers scroll, so the close button is always reachable. */}
+            <div className="shrink-0 border-b border-line px-6 pb-4 pt-3">
+              <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-200" />
+              <div className="flex items-center justify-between">
+                <h2 className="font-sans text-base font-semibold">
+                  Nomor Soal <span className="ml-1 text-xs font-normal text-muted">{answered}/{questions.length} dijawab</span>
+                </h2>
+                <button onClick={() => setSheetOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full bg-surface" aria-label="Tutup">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <QuestionNav questions={questions} answers={attempt.answers} current={idx} onSelect={goTo} />
+            <div className="min-h-0 overflow-y-auto px-6 pb-6 pt-4">
+              <QuestionNav questions={questions} answers={attempt.answers} current={idx} onSelect={goTo} />
+            </div>
           </div>
         </div>
       )}

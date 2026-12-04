@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAccess, isPlanId } from "./plan";
+import { canAccess, highlightedPlan, isPlanId } from "./plan";
 import { latihan, tryouts } from "@/data/catalog";
 import { PLANS } from "@/data/plans";
 
@@ -23,6 +23,13 @@ describe("plan access", () => {
 
   it("plan tryout counts match the catalog", () => {
     for (const p of PLANS) expect(open(p.id)).toHaveLength(p.tryouts);
+  });
+
+  it("frames the next plan up (own plan on Lengkap)", () => {
+    expect(highlightedPlan(null)).toBe("persiapan");
+    expect(highlightedPlan("gratis")).toBe("persiapan");
+    expect(highlightedPlan("persiapan")).toBe("lengkap");
+    expect(highlightedPlan("lengkap")).toBe("lengkap");
   });
 
   it("rejects unknown plan ids", () => {

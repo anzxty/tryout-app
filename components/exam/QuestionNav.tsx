@@ -1,4 +1,7 @@
+"use client";
+
 import clsx from "clsx";
+import { useEffect, useRef } from "react";
 import { SUBTESTS } from "@/lib/scoring";
 import type { Answers, ExamQuestion } from "@/lib/types";
 
@@ -13,8 +16,14 @@ export function QuestionNav({
   current: number;
   onSelect: (i: number) => void;
 }) {
+  const root = useRef<HTMLDivElement>(null);
+  // Keep the current number visible when the list scrolls (110 questions).
+  useEffect(() => {
+    root.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [current]);
+
   return (
-    <div>
+    <div ref={root}>
       <div className="space-y-5">
         {SUBTESTS.map((s) => (
           <div key={s}>

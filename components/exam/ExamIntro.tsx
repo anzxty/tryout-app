@@ -29,7 +29,7 @@ export function ExamIntro({
         <div>
           <Badge tone="green">{config.id === "skd-1" ? "Tryout Gratis" : "Tryout SKD"}</Badge>
           <h1 className="mt-4 text-3xl font-medium leading-tight sm:text-5xl">{config.title}</h1>
-          <p className="mt-3 text-sm text-muted">Simulasi mini SKD CPNS dengan format dan penilaian sesuai ketentuan 2026.</p>
+          <p className="mt-3 text-sm text-muted">Simulasi SKD CPNS lengkap dengan format dan penilaian sesuai ketentuan 2026.</p>
           <div className="mt-8 grid grid-cols-3 gap-3">
             {[
               { icon: BookOpen, v: `${total}`, l: "soal" },
@@ -58,7 +58,7 @@ export function ExamIntro({
           </ul>
           <div className="mt-6 rounded-2xl bg-surface p-4 text-xs text-muted">
             <div className="flex items-center gap-2 font-semibold text-ink">
-              <Flag className="h-4 w-4 text-amber-500" /> Ambang batas simulasi
+              <Flag className="h-4 w-4 text-amber-500" /> Ambang batas
             </div>
             <p className="mt-1">
               TWK {config.thresholds.TWK} · TIU {config.thresholds.TIU} · TKP {config.thresholds.TKP}. Harus lolos ketiganya.
