@@ -3,27 +3,31 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Database, Download, Loader2, ShieldCheck } from "lucide-react";
-import { getBankStats, type BankStats } from "@/lib/admin";
+import { listTryouts, type AdminTryout } from "@/lib/admin";
 import { downloadTemplate } from "@/lib/xlsx-template";
-import { SUBTESTS } from "@/lib/scoring";
+import { tryouts as catalog } from "@/data/catalog";
 import { Badge, Card } from "@/components/ui/primitives";
 import { buttonClass } from "@/components/ui/Button";
 
-/** Dashboard card for admins only: question bank counts and a link to /dashboard/bank-soal. */
+/** Dashboard card for admins only: tryout upload status and a link to /dashboard/bank-soal. */
 export function AdminBankCard() {
-  const [stats, setStats] = useState<BankStats | null>(null);
+  const [tryouts, setTryouts] = useState<AdminTryout[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     let active = true;
-    getBankStats()
-      .then((s) => active && setStats(s))
+    listTryouts()
+      .then((t) => active && setTryouts(t))
       .catch(() => active && setFailed(true));
     return () => {
       active = false;
     };
   }, []);
+
+  const published = tryouts?.filter((t) => t.status === "published").length ?? 0;
+  const drafts = tryouts?.filter((t) => t.status === "draft").length ?? 0;
+  const empty = catalog.length - (tryouts?.length ?? 0);
 
   return (
     <Card className="flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
@@ -38,19 +42,18 @@ export function AdminBankCard() {
               <ShieldCheck className="h-3 w-3" /> Admin
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-muted">Unggah soal, susun Tryout SKD baru, lalu terbitkan. Hanya admin yang melihat bagian ini.</p>
+          <p className="mt-1 text-sm text-muted">Unggah file soal untuk setiap Tryout SKD, periksa, lalu terbitkan. Hanya admin yang melihat bagian ini.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {failed ? (
-              <span className="text-xs text-red-700">Gagal memuat jumlah soal.</span>
+              <span className="text-xs text-red-700">Gagal memuat status tryout.</span>
+            ) : !tryouts ? (
+              <Badge tone="grey">…</Badge>
             ) : (
-              SUBTESTS.map((s) => (
-                <Badge key={s} tone="grey">
-                  {s}{" "}
-                  <span className="text-ink">
-                    {stats ? `${stats[s].unused} belum terpakai / ${stats[s].total}` : "…"}
-                  </span>
-                </Badge>
-              ))
+              <>
+                <Badge tone="green">{published} terbit</Badge>
+                {drafts > 0 && <Badge tone="amber">{drafts} draf</Badge>}
+                <Badge tone="grey">{empty} belum diunggah</Badge>
+              </>
             )}
           </div>
         </div>

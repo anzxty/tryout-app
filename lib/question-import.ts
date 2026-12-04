@@ -53,6 +53,14 @@ export interface ParseResult {
   missingColumns: string[];
 }
 
+/** Image files a ZIP upload may contain, and the size limit of the question-images bucket. */
+export const IMAGE_FILE = /\.(png|jpe?g|webp)$/i;
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const imageKey = (name: string) => name.trim().toLowerCase();
+
+/** gambar_url that names a file in the ZIP (not a link). */
+export const isImageFileName = (v: string) => !/[\\/]/.test(v) && IMAGE_FILE.test(v);
+
 const clean = (v: unknown) => (v == null ? "" : String(v).replace(/\r\n/g, "\n").trim());
 const normaliseHeader = (h: string) => h.trim().toLowerCase().replace(/[\s-]+/g, "_");
 
@@ -60,8 +68,15 @@ const normaliseHeader = (h: string) => h.trim().toLowerCase().replace(/[\s-]+/g,
  * Validates spreadsheet rows. `records` are objects keyed by the header row (as SheetJS
  * sheet_to_json returns them); the first record is spreadsheet row 2.
  * Fully empty rows are skipped. Nothing should be saved unless `errors` is empty.
+ *
+ * `gambar_url` is either an https:// link or the file name of an image in the uploaded ZIP.
+ * `images` holds the ZIP's images by lowercase file name; leave it out for a plain spreadsheet.
+ * Rows that name a file keep the file name in image_url; it is swapped for the stored URL on save.
  */
-export function parseQuestionRows(records: Record<string, unknown>[]): ParseResult {
+export function parseQuestionRows(
+  records: Record<string, unknown>[],
+  images?: ReadonlyMap<string, { size: number }>,
+): ParseResult {
   const errors: ImportError[] = [];
   const rows: ImportRow[] = [];
 
@@ -110,7 +125,17 @@ export function parseQuestionRows(records: Record<string, unknown>[]): ParseResu
       if (pointCells.some(Boolean)) problems.push("poin_a–poin_e hanya untuk TKP, kosongkan");
     }
 
-    if (r.gambar_url && !/^https:\/\/\S+$/i.test(r.gambar_url)) problems.push("gambar_url harus link https://");
+    if (r.gambar_url && !/^https:\/\/\S+$/i.test(r.gambar_url)) {
+      if (!isImageFileName(r.gambar_url)) {
+        problems.push("gambar_url harus nama file gambar (.png, .jpg, .webp) tanpa folder, atau link https://");
+      } else if (!images) {
+        problems.push(`gambar ${r.gambar_url}: unggah ZIP berisi file Excel ini dan folder gambarnya`);
+      } else {
+        const img = images.get(imageKey(r.gambar_url));
+        if (!img) problems.push(`gambar ${r.gambar_url} tidak ada di ZIP`);
+        else if (img.size > MAX_IMAGE_BYTES) problems.push(`gambar ${r.gambar_url} lebih dari 2 MB`);
+      }
+    }
 
     if (problems.length) {
       errors.push({ row: rowNo, message: problems.join("; ") });
@@ -133,10 +158,11 @@ export function parseQuestionRows(records: Record<string, unknown>[]): ParseResu
     });
   });
 
-  // Same question twice in the file (the database also checks against the bank).
+  // Same question twice in the file (the database also checks against the bank). Questions with an
+  // image differ by their image too: figural questions often share the text and "Gambar A–E" options.
   const seen = new Map<string, number>();
   for (const q of rows) {
-    const key = [q.stem, ...q.options.map((o) => o.text)].join("|").toLowerCase().replace(/\s+/g, " ");
+    const key = [q.stem, ...q.options.map((o) => o.text), q.image_url ?? ""].join("|").toLowerCase().replace(/\s+/g, " ");
     const first = seen.get(key);
     if (first) errors.push({ row: q.row, message: `soal sama dengan baris ${first}` });
     else seen.set(key, q.row);

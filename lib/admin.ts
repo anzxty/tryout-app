@@ -3,12 +3,10 @@
 import { useEffect, useState } from "react";
 import { createClient } from "./supabase/client";
 import { EXAM_FORMAT } from "./exam-format";
-import type { ImportRow } from "./question-import";
+import { imageKey, isImageFileName, type ImportRow } from "./question-import";
 import type { Subtes } from "./types";
 
 /** Question bank admin (/dashboard/bank-soal). Every call is checked again in the database (is_admin). */
-
-const SUBTESTS: Subtes[] = ["TWK", "TIU", "TKP"];
 
 let adminCache: Promise<boolean> | null = null;
 let adminCacheUser: string | null = null;
@@ -28,23 +26,6 @@ export function useIsAdmin(userId: string | undefined): boolean {
     };
   }, [userId]);
   return admin;
-}
-
-export type BankStats = Record<Subtes, { total: number; unused: number }>;
-
-export async function getBankStats(): Promise<BankStats> {
-  const db = createClient();
-  const counts = await Promise.all(
-    SUBTESTS.flatMap((s) => [
-      db.from("questions").select("id", { count: "exact", head: true }).eq("subtes", s),
-      db.from("questions").select("id", { count: "exact", head: true }).eq("subtes", s).is("tryout_id", null),
-    ]),
-  );
-  const err = counts.find((c) => c.error)?.error;
-  if (err) throw err;
-  return Object.fromEntries(
-    SUBTESTS.map((s, i) => [s, { total: counts[i * 2].count ?? 0, unused: counts[i * 2 + 1].count ?? 0 }]),
-  ) as BankStats;
 }
 
 export interface AdminTryout {
@@ -71,6 +52,7 @@ export interface BankQuestion {
   subtes: Subtes;
   subtopic: string;
   stem: string;
+  image_url: string | null;
   correct: string | null;
   tryout_id: string | null;
   position: number | null;
@@ -87,7 +69,7 @@ export async function listQuestions(opts: {
 }): Promise<{ rows: BankQuestion[]; count: number }> {
   let q = createClient()
     .from("questions")
-    .select("id, subtes, subtopic, stem, correct, tryout_id, position, created_at", { count: "exact" });
+    .select("id, subtes, subtopic, stem, image_url, correct, tryout_id, position, created_at", { count: "exact" });
   if (opts.subtes) q = q.eq("subtes", opts.subtes);
   if (opts.status === "unused") q = q.is("tryout_id", null);
   if (opts.status === "used") q = q.not("tryout_id", "is", null);
@@ -99,16 +81,58 @@ export async function listQuestions(opts: {
   return { rows: (data ?? []) as BankQuestion[], count: count ?? 0 };
 }
 
-export async function importQuestions(rows: ImportRow[]): Promise<{ inserted?: number; duplicates?: number[] }> {
-  const { data, error } = await createClient().rpc("import_questions", { p_rows: rows });
-  if (error) throw error;
-  return data as { inserted?: number; duplicates?: number[] };
+const IMAGE_BUCKET = "question-images";
+
+/**
+ * Uploads the ZIP images that rows refer to by file name (each once, into a fresh folder) and returns
+ * the rows with public URLs in image_url, plus the stored paths (to remove them if the import fails).
+ */
+export async function uploadQuestionImages(
+  rows: ImportRow[],
+  images: ReadonlyMap<string, File>,
+): Promise<{ rows: ImportRow[]; paths: string[] }> {
+  const storage = createClient().storage.from(IMAGE_BUCKET);
+  const folder = crypto.randomUUID();
+  const urls = new Map<string, string>();
+  const paths: string[] = [];
+  try {
+    const names = new Set(rows.map((r) => r.image_url).filter((u): u is string => !!u && isImageFileName(u)).map(imageKey));
+    for (const key of names) {
+      const file = images.get(key);
+      if (!file) throw new Error(`Gambar ${key} tidak ada di ZIP.`);
+      // Storage keys: keep it to safe characters (spaces etc. become "-").
+      const path = `${folder}/${file.name.replace(/[^\w.-]+/g, "-")}`;
+      const { error } = await storage.upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw new Error(`Gagal mengunggah ${file.name}: ${error.message}`);
+      paths.push(path);
+      urls.set(key, storage.getPublicUrl(path).data.publicUrl);
+    }
+  } catch (e) {
+    await removeQuestionImages(paths);
+    throw e;
+  }
+  return {
+    rows: rows.map((r) => {
+      const url = r.image_url ? urls.get(imageKey(r.image_url)) : undefined;
+      return url && !r.image_url!.startsWith("https://") ? { ...r, image_url: url } : r;
+    }),
+    paths,
+  };
 }
 
-/** Builds Tryout SKD #n as a draft from unused questions, in the current EXAM_FORMAT. */
-export async function generateTryout(number: number): Promise<string> {
-  const { data, error } = await createClient().rpc("generate_tryout", {
+export async function removeQuestionImages(paths: string[]): Promise<void> {
+  if (paths.length) await createClient().storage.from(IMAGE_BUCKET).remove(paths);
+}
+
+/**
+ * Saves one file as Tryout SKD #number (a draft), in the current EXAM_FORMAT, questions in file order
+ * (TWK, then TIU, then TKP). All or nothing: returns the duplicate row numbers instead if any question
+ * is already in the bank.
+ */
+export async function importTryout(number: number, rows: ImportRow[]): Promise<{ id?: string; duplicates?: number[] }> {
+  const { data, error } = await createClient().rpc("import_tryout", {
     p_number: number,
+    p_rows: rows,
     p_twk: EXAM_FORMAT.perSubtest.TWK,
     p_tiu: EXAM_FORMAT.perSubtest.TIU,
     p_tkp: EXAM_FORMAT.perSubtest.TKP,
@@ -117,7 +141,7 @@ export async function generateTryout(number: number): Promise<string> {
     p_correct_points: EXAM_FORMAT.correctPoints,
   });
   if (error) throw error;
-  return data as string;
+  return data as { id?: string; duplicates?: number[] };
 }
 
 export async function publishTryout(id: string): Promise<void> {
@@ -125,9 +149,17 @@ export async function publishTryout(id: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Storage path of an image uploaded to the question-images bucket, from its public URL. */
+const storedImagePath = (url: string | null) => url?.split(`/object/public/${IMAGE_BUCKET}/`)[1] ?? null;
+
+/** Deletes a draft with its questions (so the file can be uploaded again) and the images it uploaded. */
 export async function discardTryout(id: string): Promise<void> {
-  const { error } = await createClient().rpc("discard_tryout", { p_id: id });
+  const db = createClient();
+  const { data: imgs } = await db.from("questions").select("image_url").eq("tryout_id", id).not("image_url", "is", null);
+  const { error } = await db.rpc("discard_tryout", { p_id: id });
   if (error) throw error;
+  const paths = [...new Set((imgs ?? []).map((q) => storedImagePath(q.image_url as string | null)).filter((p): p is string => !!p))];
+  await removeQuestionImages(paths).catch(() => undefined);
 }
 
 /** Only unused questions can be deleted (enforced by RLS). */

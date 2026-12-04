@@ -65,3 +65,57 @@ describe("parseQuestionRows", () => {
     expect(parseQuestionRows(input).errors).toEqual([]);
   });
 });
+
+describe("gambar_url", () => {
+  const withImage = (v: string) => {
+    const input = rows();
+    input[1].gambar_url = v;
+    return input;
+  };
+  const zip = new Map([["tiu_figural_01.png", { size: 1000 }], ["besar.png", { size: 3 * 1024 * 1024 }]]);
+
+  it("keeps https links working", () => {
+    const r = parseQuestionRows(withImage("https://example.com/a.png"));
+    expect(r.errors).toEqual([]);
+    expect(r.rows[1].image_url).toBe("https://example.com/a.png");
+  });
+
+  it("accepts a file name that is in the ZIP (any case) and keeps the name for the upload step", () => {
+    const r = parseQuestionRows(withImage("TIU_Figural_01.PNG"), zip);
+    expect(r.errors).toEqual([]);
+    expect(r.rows[1].image_url).toBe("TIU_Figural_01.PNG");
+  });
+
+  it("reports an image missing from the ZIP", () => {
+    expect(parseQuestionRows(withImage("tiu_figural_02.png"), zip).errors).toEqual([
+      { row: 3, message: "gambar tiu_figural_02.png tidak ada di ZIP" },
+    ]);
+  });
+
+  it("reports an image over 2 MB", () => {
+    expect(parseQuestionRows(withImage("besar.png"), zip).errors[0].message).toContain("lebih dari 2 MB");
+  });
+
+  it("asks for a ZIP when a plain spreadsheet names a file", () => {
+    expect(parseQuestionRows(withImage("tiu_figural_01.png")).errors[0].message).toContain("unggah ZIP");
+  });
+
+  it("rejects paths and non-image values", () => {
+    for (const v of ["gambar/tiu_figural_01.png", "abc", "http://example.com/a.png", "soal.gif"]) {
+      expect(parseQuestionRows(withImage(v), zip).errors[0].message, v).toContain("gambar_url harus");
+    }
+  });
+});
+
+describe("duplicates with images", () => {
+  const figural = (img: string) => ({ ...rows()[1], soal: "Gambar manakah yang tepat?", opsi_a: "Gambar A", opsi_b: "Gambar B", opsi_c: "Gambar C", opsi_d: "Gambar D", opsi_e: "Gambar E", gambar_url: img });
+  const zip = new Map([["f1.png", { size: 10 }], ["f2.png", { size: 10 }]]);
+
+  it("same text and options with different images are different questions", () => {
+    expect(parseQuestionRows([figural("f1.png"), figural("f2.png")], zip).errors).toEqual([]);
+  });
+
+  it("same text, options and image is a duplicate", () => {
+    expect(parseQuestionRows([figural("f1.png"), figural("f1.png")], zip).errors).toEqual([{ row: 3, message: "soal sama dengan baris 2" }]);
+  });
+});
