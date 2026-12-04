@@ -9,11 +9,14 @@ const features = [
 ];
 
 function ResultMock() {
+  // Official SKD: max 150/175/225, passing grade (ambang batas) 65/80/166.
   const rows = [
-    { code: "TWK", v: 20, t: 11 },
-    { code: "TIU", v: 15, t: 12 },
-    { code: "TKP", v: 22, t: 19 },
+    { code: "TWK", v: 110, max: 150, t: 65 },
+    { code: "TIU", v: 120, max: 175, t: 80 },
+    { code: "TKP", v: 185, max: 225, t: 166 },
   ];
+  const total = rows.reduce((s, r) => s + r.v, 0);
+  const maxTotal = rows.reduce((s, r) => s + r.max, 0);
   return (
     <div className="relative mx-auto w-full max-w-sm">
       <div className="aspect-square w-full rounded-full bg-brand-600/90" />
@@ -21,7 +24,7 @@ function ResultMock() {
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[11px] text-muted">Skor total</div>
-            <div className="font-display text-3xl font-semibold">57<span className="text-base text-muted">/75</span></div>
+            <div className="font-display text-3xl font-semibold">{total}<span className="text-base text-muted">/{maxTotal}</span></div>
           </div>
           <span className="rounded-full bg-brand-100 px-3 py-1 text-[11px] font-semibold text-brand-800">Lulus ambang batas</span>
         </div>
@@ -30,9 +33,9 @@ function ResultMock() {
             <div key={r.code}>
               <div className="mb-1 flex justify-between text-xs">
                 <span className="font-semibold">{r.code}</span>
-                <span className="text-muted">{r.v}/25</span>
+                <span className="text-muted">{r.v}/{r.max}</span>
               </div>
-              <ProgressBar value={r.v} max={25} marker={r.t} />
+              <ProgressBar value={r.v} max={r.max} marker={r.t} />
             </div>
           ))}
         </div>

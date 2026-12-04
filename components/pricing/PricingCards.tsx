@@ -84,7 +84,7 @@ function PlanCard({ plan, current, loggedIn }: { plan: Plan; current: PlanId | n
       className={clsx(
         "flex flex-col rounded-[2rem] border",
         popular
-          ? "order-first border-brand-200 bg-brand-50 p-1.5 shadow-float md:order-none"
+          ? "border-brand-200 bg-brand-50 p-1.5 shadow-float"
           : "border-transparent md:p-1.5",
       )}
     >
@@ -102,7 +102,7 @@ function PlanCard({ plan, current, loggedIn }: { plan: Plan; current: PlanId | n
   );
 }
 
-/** Three plan cards. The middle (popular) card is framed in green and comes first on mobile. */
+/** Three plan cards in plan order (Gratis first). The middle (popular) card is framed in green. */
 export function PricingCards({ className }: { className?: string }) {
   const { user, plan } = usePlan();
   return (
