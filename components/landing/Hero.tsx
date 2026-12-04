@@ -59,9 +59,9 @@ function ExamMock() {
         </div>
       </div>
 
-      <div className="absolute -right-3 -top-14 rounded-2xl bg-ink p-3 text-white shadow-float md:-right-8">
-        <div className="text-[10px] text-slate-300">Format CAT 2026</div>
-        <div className="font-display text-base font-semibold">110 soal · 100 mnt</div>
+      <div className="absolute -right-3 -top-14 rounded-2xl bg-white p-3 shadow-float md:-right-8">
+        <div className="text-[10px] text-muted">Format CAT 2026</div>
+        <div className="font-display text-base font-semibold text-brand-700">110 soal · 100 mnt</div>
       </div>
 
       <div className="absolute -bottom-5 right-6 flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-ink shadow-float">
