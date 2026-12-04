@@ -6,7 +6,7 @@ import { EXAM_FORMAT } from "./exam-format";
 import type { ImportRow } from "./question-import";
 import type { Subtes } from "./types";
 
-/** Question bank admin (/admin/soal). Every call is checked again in the database (is_admin). */
+/** Question bank admin (/dashboard/bank-soal). Every call is checked again in the database (is_admin). */
 
 const SUBTESTS: Subtes[] = ["TWK", "TIU", "TKP"];
 

@@ -6,19 +6,19 @@ import { useUser } from "./supabase/useUser";
 import { isPlanId, type PlanId } from "./plan";
 
 /**
- * The plan lives in Supabase (`user_plans`), so it is the same on every browser.
- * One fetch per user is shared by every component through this small cache.
+ * The effective plan comes from Supabase (`my_plan()`: the `user_plans` row, or "lengkap" for admins),
+ * so it is the same on every browser. One fetch per user is shared by every component through this small cache.
  */
 const cache = new Map<string, Promise<PlanId>>();
 const listeners = new Set<(userId: string, plan: PlanId) => void>();
 
 async function fetchPlan(userId: string): Promise<PlanId> {
-  const { data, error } = await createClient().from("user_plans").select("plan").eq("user_id", userId).maybeSingle();
+  const { data, error } = await createClient().rpc("my_plan");
   if (error) {
     cache.delete(userId); // retry on next mount
     throw error;
   }
-  return isPlanId(data?.plan) ? data.plan : "gratis";
+  return isPlanId(data) ? data : "gratis";
 }
 
 function loadPlan(userId: string): Promise<PlanId> {

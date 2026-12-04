@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Bank Soal | TryoutApp", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-export default async function AdminSoalPage() {
+export default async function BankSoalPage() {
   // The middleware already requires a login; only admins may see this page.
   // The database checks is_admin() again on every read and write.
   const supabase = await createClient();

@@ -36,10 +36,16 @@ Buka http://localhost:3000.
 Data akun di Supabase (semua dengan RLS, hanya pemilik yang bisa membaca): `profiles` (nama), `user_plans` + `orders` (paket & pembayaran demo), `attempts` (tryout yang sedang dikerjakan, hasil, dan riwayat). Tidak ada data akun di localStorage. Migrasi ada di `supabase/migrations/`.
 
 Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000 (#1–#13 + latihan per kategori). Sekali bayar, akses sampai SKD 2026. Ukuran tryout diatur di `lib/exam-format.ts` (15 soal sekarang, 110 soal untuk versi rilis).
-| `/admin/soal` | **Admin saja** (tabel `admins`): unduh template Excel, unggah soal (dicek per baris, disimpan hanya jika tidak ada kesalahan), buat Tryout SKD #N otomatis dari soal yang belum terpakai, terbitkan, daftar soal |
+| `/dashboard/bank-soal` | **Admin saja** (tabel `admins`; `/admin/soal` diarahkan ke sini): unduh template Excel, unggah soal (dicek per baris, disimpan hanya jika tidak ada kesalahan), buat Tryout SKD #N otomatis dari soal yang belum terpakai, terbitkan, daftar soal |
 | `/tryout/[id]` | Tryout SKD #2–#13 setelah diterbitkan |
 | `/tryout` | Ujian 15 soal (5 TWK, 5 TIU, 5 TKP), 15 menit, autosave |
 | `/hasil` | Skor per subtes, ambang batas, pembahasan + cara cepat |
+
+## Jenis pengguna
+
+- **Normal** (bawaan): paket sesuai pendaftaran atau pembelian.
+- **Admin**: otomatis mendapat Paket Lengkap tanpa membayar (`my_plan()`), lencana Admin di profil, dan kartu Bank Soal di dashboard.
+- Menambah admin: Supabase → Table Editor → `admins` → Insert row, isi `user_id` (lihat di Authentication → Users). Hapus barisnya untuk mencabut. Paket yang benar-benar dibeli tetap tersimpan di `user_plans`.
 
 ## Struktur
 

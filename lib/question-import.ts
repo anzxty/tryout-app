@@ -1,7 +1,7 @@
 import type { Option, OptionLabel, Subtes } from "./types";
 
 /**
- * Columns of the question-bank spreadsheet (/admin/soal). One row = one question.
+ * Columns of the question-bank spreadsheet (/dashboard/bank-soal). One row = one question.
  * TWK/TIU: fill `kunci` (A–E), leave poin_* empty.
  * TKP: fill poin_a–poin_e with 1–5 (each value once), leave `kunci` empty.
  */

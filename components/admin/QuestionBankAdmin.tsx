@@ -1,8 +1,9 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Download, FileSpreadsheet, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
 import {
   PAGE_SIZE,
   deleteQuestion,
@@ -55,7 +56,12 @@ export function QuestionBankAdmin() {
   return (
     <main className="container space-y-10 pb-20 pt-6 md:space-y-14 md:pt-10">
       <section>
-        <Badge tone="dark">Admin</Badge>
+        <Link href="/dashboard" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+          <ArrowLeft className="h-4 w-4" /> Dashboard
+        </Link>
+        <div>
+          <Badge tone="dark">Admin</Badge>
+        </div>
         <h1 className="mt-3 text-3xl font-medium sm:text-5xl">Bank Soal</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">
           Unggah soal dari Excel atau Google Sheets. Sistem menyusun setiap Tryout SKD dari soal yang belum terpakai

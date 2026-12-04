@@ -3,7 +3,7 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { Logo } from "./Logo";
 import { usePlan } from "@/lib/usePlan";
@@ -26,6 +26,14 @@ const appLinks = [
   { href: "/hasil", label: "Hasil Terakhir" },
 ];
 
+function AdminPill() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+      <ShieldCheck className="h-3 w-3" /> Admin
+    </span>
+  );
+}
+
 export function Navbar({ variant = "public" }: { variant?: "public" | "app" }) {
   const router = useRouter();
   const { user, plan } = usePlan();
@@ -36,7 +44,7 @@ export function Navbar({ variant = "public" }: { variant?: "public" | "app" }) {
       ? publicLinks
       : [
           ...appLinks.filter((l) => !(plan === "lengkap" && l.label === "Paket")),
-          ...(isAdmin ? [{ href: "/admin/soal", label: "Bank Soal" }] : []),
+          ...(isAdmin ? [{ href: "/dashboard/bank-soal", label: "Bank Soal" }] : []),
         ];
 
   async function logout() {
@@ -74,8 +82,11 @@ export function Navbar({ variant = "public" }: { variant?: "public" | "app" }) {
               <div className="hidden items-center gap-3 sm:flex">
                 <div className="text-right">
                   <div className="max-w-[10rem] truncate text-sm font-semibold leading-tight">{user.name}</div>
-                  <div className={clsx("text-[11px]", plan && plan !== "gratis" ? "font-semibold text-brand-700" : "text-muted")}>
-                    {plan ? `Paket ${getPlan(plan).name}` : " "}
+                  <div className="flex items-center justify-end gap-1.5">
+                    {isAdmin && <AdminPill />}
+                    <span className={clsx("text-[11px]", plan && plan !== "gratis" ? "font-semibold text-brand-700" : "text-muted")}>
+                      {plan ? `Paket ${getPlan(plan).name}` : " "}
+                    </span>
                   </div>
                 </div>
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800">
@@ -112,7 +123,10 @@ export function Navbar({ variant = "public" }: { variant?: "public" | "app" }) {
                 {user.initials}
               </span>
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold">{user.name}</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold">{user.name}</span>
+                  {isAdmin && <AdminPill />}
+                </div>
                 <div className="truncate text-[11px] text-muted">
                   {plan ? `Paket ${getPlan(plan).name} · ` : ""}
                   {user.email}

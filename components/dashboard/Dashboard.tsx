@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookOpen, Clock, Crown, Flame, PlayCircle, Target, Trophy, TrendingUp } from "lucide-react";
+import { BookOpen, Clock, Crown, Flame, PlayCircle, ShieldCheck, Target, Trophy, TrendingUp } from "lucide-react";
+import { useIsAdmin } from "@/lib/admin";
 import { latihan, tryouts } from "@/data/catalog";
 import { getPlan } from "@/data/plans";
 import { getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
@@ -16,6 +17,7 @@ import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
 import { CtaButton, buttonClass } from "@/components/ui/Button";
 import { PricingCards } from "@/components/pricing/PricingCards";
 import { CatalogCard } from "./CatalogCard";
+import { AdminBankCard } from "./AdminBankCard";
 
 /** Consecutive days (ending today or yesterday) with at least one finished tryout. */
 function dayStreak(history: HistoryEntry[]): number {
@@ -33,6 +35,7 @@ function dayStreak(history: HistoryEntry[]): number {
 export function Dashboard() {
   const { user, plan } = usePlan();
   const userId = user?.id;
+  const isAdmin = useIsAdmin(userId);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [last, setLast] = useState<AttemptResult | null>(null);
   const [inProgress, setInProgress] = useState<InProgressAttempt | null>(null);
@@ -76,6 +79,11 @@ export function Dashboard() {
       <section className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
         <div>
           <div className="flex flex-wrap gap-2">
+            {isAdmin && (
+              <Badge tone="dark">
+                <ShieldCheck className="h-3 w-3" /> Admin
+              </Badge>
+            )}
             {plan && (
               <Badge tone={plan === "gratis" ? "grey" : "green"}>
                 {plan !== "gratis" && <Crown className="h-3 w-3" />} Paket {getPlan(plan).name}
@@ -90,6 +98,8 @@ export function Dashboard() {
           {inProgress ? "Lanjutkan Tryout" : "Mulai Tryout SKD #1"}
         </CtaButton>
       </section>
+
+      {isAdmin && <AdminBankCard />}
 
       {loadError && (
         <p role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-700">
