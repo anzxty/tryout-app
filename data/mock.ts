@@ -25,15 +25,6 @@ export const subtestInfo: { code: Subtes; name: string; questions: number; max: 
   },
 ];
 
-export const testimonials = [
-  { name: "Rina A.", role: "Pejuang CPNS 2026", text: "Pembahasannya jelas banget, dan bagian cara cepatnya bikin TIU jauh lebih santai." },
-  { name: "Dimas P.", role: "Fresh graduate", text: "Tampilan ujiannya mirip CAT asli, jadi saya terbiasa dengan timer dan navigasi soal." },
-  { name: "Sari W.", role: "Guru honorer", text: "Saya jadi tahu subtes mana yang masih lemah. Skor TKP saya naik setelah latihan rutin." },
-  { name: "Yoga R.", role: "Pejuang CPNS 2026", text: "Bisa latihan dari HP di sela kerja. Ringan dan tidak ribet." },
-  { name: "Maya K.", role: "Mahasiswa tingkat akhir", text: "Tryout gratisnya sudah cukup buat tahu gambaran soal SKD tahun ini." },
-  { name: "Andre S.", role: "Karyawan swasta", text: "Analisis per subtes membantu saya fokus belajar di bagian yang paling perlu." },
-];
-
 export const faqs = [
   {
     q: "Apakah TryoutApp situs resmi BKN?",

@@ -107,7 +107,7 @@ function PlanCard({
         )}
         aria-hidden={!popular}
       >
-        {popular && (isOwn ? "Paket aktif kamu" : "Direkomendasikan untuk kamu")}
+        {popular && (isOwn ? "Paket aktif kamu" : current === "persiapan" ? "Upgrade paket kamu" : "Direkomendasikan untuk kamu")}
       </div>
       <div className="flex-1">{body}</div>
     </div>

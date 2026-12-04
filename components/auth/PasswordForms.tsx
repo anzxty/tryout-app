@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured } from "@/lib/supabase/config";
 import { Field, FormMessage, PasswordChecklist, PasswordField, authErrorMessage, isStrongPassword } from "./fields";
 
 export function ForgotPasswordForm() {
@@ -18,7 +19,13 @@ export function ForgotPasswordForm() {
     const email = String(new FormData(e.currentTarget).get("email")).trim();
     setLoading(true);
     setError(null);
-    const { error } = await createClient().auth.resetPasswordForEmail(email, {
+    // Stopgap until custom SMTP lets us edit the email template: the implicit flow puts the session
+    // in the link itself (#access_token…), so the link works in any browser, not only this one.
+    // /auth/callback passes it on to /auth/link, which signs the user in.
+    const implicit = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { error } = await implicit.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
     setLoading(false);

@@ -52,6 +52,6 @@ Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000
 - Soal ada di Supabase (`questions`, `tryouts`), bukan di kode. Peserta menerima soal tanpa kunci (`get_tryout`); nilai dihitung di database (`submit_attempt`); kunci + pembahasan hanya untuk attempt yang sudah selesai (`get_attempt_review`).
 - `data/free-tryout.ts`: salinan soal Tryout SKD #1 untuk tes saja (jangan di-import dari kode aplikasi).
 - `lib/question-import.ts`: kolom template dan validasi unggahan.
-- `data/mock.ts`: paket tryout, testimoni (placeholder, ganti sebelum rilis), FAQ, riwayat contoh.
+- `data/mock.ts`: info subtes dan FAQ landing page.
 - `lib/scoring.ts`: penilaian sesuai SKD 2026. Tes: `npm test`.
 - `components/ui`: komponen desain (tombol pill, kartu, badge, tab, accordion).

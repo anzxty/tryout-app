@@ -11,6 +11,7 @@ const OTP_TYPES: EmailOtpType[] = ["recovery", "signup", "invite", "magiclink", 
  *   `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`.
  * - `code` (Supabase's default links): only works in the browser that requested the email,
  *   because it needs the PKCE secret stored there.
+ * - neither: an implicit-flow link (password reset stopgap) with the session in the #fragment.
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
@@ -26,6 +27,10 @@ export async function GET(request: NextRequest) {
   } else if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(`${origin}${next}`);
+  } else if (!searchParams.has("error")) {
+    // Implicit-flow links carry the session in the #fragment, which never reaches the server.
+    // A redirect without its own fragment keeps the original one, so /auth/link can read it.
+    return NextResponse.redirect(`${origin}/auth/link?next=${encodeURIComponent(next)}`);
   }
   return NextResponse.redirect(`${origin}/masuk?error=link`);
 }
