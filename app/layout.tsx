@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "TryoutApp | Latihan SKD CPNS 2026",
   description:
     "Latihan tryout SKD CPNS (TWK, TIU, TKP) dengan sistem seperti CAT BKN, lengkap dengan pembahasan dan cara cepat.",

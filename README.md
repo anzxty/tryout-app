@@ -13,7 +13,25 @@ Tanpa langkah ini, halaman `/tryout`, `/latihan`, `/hasil`, dan `/dashboard` sel
 
 Project yang dipakai: **TryoutApp** (`ykosxzzzxzrnbpaycgzj`, org anzxty, region Singapore). Migration sudah dijalankan.
 
-**Email verifikasi:** layanan email bawaan Supabase hanya mengirim ke alamat anggota tim Supabase dan dibatasi beberapa email per jam. Sebelum dipakai pengguna sungguhan, pasang SMTP sendiri (mis. Resend) di Authentication → Emails → SMTP Settings.
+**Email verifikasi:** sebelum dipakai pengguna sungguhan, pasang SMTP Resend (lihat di bawah). Layanan bawaan Supabase hanya mengirim ke anggota tim dan dibatasi beberapa email per jam.
+
+## Domain produksi (tryoutapp.id)
+
+Vercel men-deploy `main` otomatis. Kode tidak menyimpan domain kecuali `SITE_URL` di `lib/site.ts` (canonical, robots, sitemap); tautan email mengikuti domain tempat pengguna membuka situs.
+
+1. **Vercel** → Settings → Domains: tambahkan `tryoutapp.id` dan `www.tryoutapp.id` (www dialihkan ke tryoutapp.id).
+2. **Hostinger** → DNS: hapus record parkir `@` dan `www`, lalu isi A `@` dan CNAME `www` persis seperti yang ditampilkan Vercel. Tunggu sampai Vercel menulis *Valid Configuration*.
+3. **Supabase** → Authentication → URL Configuration: Site URL `https://tryoutapp.id`, Redirect URLs `https://tryoutapp.id/**` (biarkan `http://localhost:3000/**` untuk pengembangan).
+
+### Email dengan Resend
+
+- **Domain:** Resend → Domains → tambahkan `tryoutapp.id` (region Tokyo). Salin record MX, SPF (TXT) dan DKIM (TXT) yang ditampilkan Resend ke DNS Hostinger, plus DMARC TXT `_dmarc` = `v=DMARC1; p=none;`. Tunggu status *Verified*.
+- **Email konfirmasi dan reset:** Supabase → Authentication → SMTP Settings: host `smtp.resend.com`, port `465`, username `resend`, password = API key Resend, pengirim `noreply@tryoutapp.id`, nama `TryoutApp`. Lalu naikkan batas email di Authentication → Rate Limits.
+- **support@tryoutapp.id:** Resend hanya mengirim. Untuk menerima, teruskan `support@` ke inbox pribadi (Hostinger Email Forwarders atau ImprovMX; MX-nya di `@`, tidak bentrok dengan MX Resend di `send`). Untuk membalas sebagai `support@`, tambahkan di Gmail → Settings → Accounts → "Send mail as" dengan SMTP Resend yang sama.
+
+### Kata sandi akses (sebelum rilis)
+
+Selama situs belum siap, setiap halaman meminta satu kata sandi bersama di `/akses`. Gerbang aktif bila env `SITE_PASSWORD` diisi (Vercel → Settings → Environment Variables, scope Production, lalu Redeploy). Kata sandi tidak disimpan di repo. Cookie akses berlaku 30 hari; mengganti kata sandi mengeluarkan semua orang dari gerbang. Saat rilis (dan sebelum review Midtrans), hapus variabel itu dan redeploy.
 
 ## Menjalankan
 
