@@ -144,14 +144,14 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
             </h1>
             <p className="mt-3 text-sm text-muted">
               {unavailable === "buy"
-                ? `Beli tryout ini satuan seharga ${formatRupiah(EXTRA_TRYOUT_PRICE)} untuk mengerjakannya.`
+                ? `Tryout tambahan dibuka berurutan, satu tryout per pembelian seharga ${formatRupiah(EXTRA_TRYOUT_PRICE)}.`
                 : unavailable === "locked"
                 ? "Upgrade paket untuk membuka tryout ini dan variasi soal lainnya."
                 : "Soal untuk tryout ini sedang disiapkan. Coba tryout lain dulu, ya."}
             </p>
             <div className="mt-8 flex justify-center">
-              <CtaButton href={unavailable === "buy" ? `/checkout/tryout/${tryoutId}` : unavailable === "locked" ? "/dashboard#harga" : "/dashboard"} variant="green">
-                {unavailable === "buy" ? "Beli tryout ini" : unavailable === "locked" ? "Lihat Paket" : "Ke Dashboard"}
+              <CtaButton href={unavailable === "buy" ? "/checkout/soal-tambahan" : unavailable === "locked" ? "/dashboard#harga" : "/dashboard"} variant="green">
+                {unavailable === "buy" ? "Beli soal tambahan" : unavailable === "locked" ? "Lihat Paket" : "Ke Dashboard"}
               </CtaButton>
             </div>
           </Card>

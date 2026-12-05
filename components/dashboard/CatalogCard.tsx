@@ -58,7 +58,7 @@ export function CatalogCard({ item, plan }: { item: CatalogItem; plan: PlanId })
 }
 
 /** Last card of the Tryout SKD grid: buy extra tryouts one by one, for users who finished their plan's tryouts. */
-export function ExtraTryoutCard() {
+export function ExtraTryoutCard({ pending = 0 }: { pending?: number }) {
   return (
     <div className="flex flex-col rounded-2xl border border-brand-200 bg-brand-50 p-5">
       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white">
@@ -69,9 +69,12 @@ export function ExtraTryoutCard() {
       <div className="mt-3 text-[11px] text-muted">
         <span className="font-semibold text-brand-800">{formatRupiah(EXTRA_TRYOUT_PRICE)}</span> / tryout · {EXAM_FORMAT.questionsPerTryout} soal
       </div>
+      {pending > 0 && (
+        <div className="mt-2 text-[11px] font-semibold text-brand-800">{pending} tryout sudah dibayar, terbuka otomatis begitu terbit</div>
+      )}
       <div className="mt-auto pt-5">
         <Link
-          href="/dashboard/beli-soal"
+          href="/checkout/soal-tambahan"
           className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-xs font-semibold text-white hover:bg-brand-700"
         >
           <ShoppingCart className="h-3.5 w-3.5" /> Beli soal

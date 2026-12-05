@@ -43,6 +43,7 @@ export function Dashboard() {
   const [reviewed, setReviewed] = useState<Question[]>([]);
   const [published, setPublished] = useState<string[]>(["skd-1"]);
   const [extras, setExtras] = useState<ExtraTryout[]>([]);
+  const [pendingExtras, setPendingExtras] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -60,7 +61,11 @@ export function Dashboard() {
       .catch(() => active && setLoadError(true));
     // Tryout tambahan the user owns; failing to load them must not break the dashboard.
     getExtraTryouts()
-      .then((e) => active && setExtras(e.filter((t) => t.owned)))
+      .then((e) => {
+        if (!active) return;
+        setExtras(e.tryouts.filter((t) => t.owned));
+        setPendingExtras(e.pending);
+      })
       .catch(() => {});
     return () => {
       active = false;
@@ -267,7 +272,7 @@ export function Dashboard() {
                 plan={plan}
               />
             ))}
-            <ExtraTryoutCard />
+            <ExtraTryoutCard pending={pendingExtras} />
           </div>
 
           <h2 className="mt-12 text-2xl font-medium sm:text-3xl">Latihan per Kategori</h2>

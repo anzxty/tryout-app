@@ -4,44 +4,35 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen, Check, Clock, Layers } from "lucide-react";
 import { EXAM_FORMAT_LABEL } from "@/lib/exam-format";
-import { getExtraTryouts, tryoutHref, type ExtraTryout } from "@/lib/tryouts";
+import { getExtraTryouts, tryoutHref, type ExtraTryouts } from "@/lib/tryouts";
 import { getPlan } from "@/data/plans";
 import { usePlan } from "@/lib/usePlan";
 import { Panel } from "@/components/ui/primitives";
 import { buttonClass } from "@/components/ui/Button";
 
-export function CheckoutSuccess({ tryoutId }: { tryoutId?: string }) {
-  if (tryoutId) return <TryoutBought tryoutId={tryoutId} />;
+export function CheckoutSuccess({ extra }: { extra?: boolean }) {
+  if (extra) return <ExtraBought />;
   return <PlanActivated />;
 }
 
-/** After buying one Tryout tambahan. */
-function TryoutBought({ tryoutId }: { tryoutId: string }) {
+/** After "Beli soal tambahan": shows the Tryout tambahan the new slot opened, or that it opens once published. */
+function ExtraBought() {
   const { user } = usePlan();
-  const [tryout, setTryout] = useState<ExtraTryout | null | undefined>(undefined);
+  const [extras, setExtras] = useState<ExtraTryouts | null | undefined>(undefined);
   useEffect(() => {
     if (!user) return;
     let active = true;
     getExtraTryouts()
-      .then((list) => active && setTryout(list.find((t) => t.id === tryoutId && t.owned) ?? null))
-      .catch(() => active && setTryout(null));
+      .then((e) => active && setExtras(e))
+      .catch(() => active && setExtras(null));
     return () => {
       active = false;
     };
-  }, [user, tryoutId]);
+  }, [user]);
 
-  if (tryout === undefined) return <div className="min-h-[70vh]" />;
-  if (!tryout) {
-    return (
-      <main className="container py-20">
-        <Panel className="mx-auto max-w-xl p-10 text-center">
-          <h1 className="text-3xl font-medium">Pembelian tidak ditemukan</h1>
-          <p className="mt-3 text-sm text-muted">Tryout ini belum ada di akunmu. Coba beli lagi dari daftar soal tambahan.</p>
-          <Link href="/dashboard/beli-soal" className={buttonClass("green", "lg", "mt-8")}>Lihat soal tambahan</Link>
-        </Panel>
-      </main>
-    );
-  }
+  if (extras === undefined) return <div className="min-h-[70vh]" />;
+  // Slot n opens the n-th published Tryout tambahan; the newest slot is the one just bought.
+  const opened = extras && extras.slots > 0 ? extras.tryouts[extras.slots - 1] : undefined;
 
   return (
     <main className="container py-14 md:py-20">
@@ -50,8 +41,14 @@ function TryoutBought({ tryoutId }: { tryoutId: string }) {
           <Check className="h-8 w-8" strokeWidth={3} />
         </span>
         <div className="mt-6 text-xs font-semibold uppercase tracking-wider text-brand-700">Pembayaran berhasil (demo)</div>
-        <h1 className="mt-2 text-3xl font-medium sm:text-4xl">{tryout.title} terbuka</h1>
-        <p className="mt-3 text-sm text-muted">Tryout ini sekarang ada di dashboard kamu. Selamat berlatih!</p>
+        <h1 className="mt-2 text-3xl font-medium sm:text-4xl">{opened ? `${opened.title} terbuka` : "Soal tambahan sudah dibayar"}</h1>
+        <p className="mt-3 text-sm text-muted">
+          {opened
+            ? "Tryout ini sekarang ada di dashboard kamu. Selamat berlatih!"
+            : `Tryout tambahan berikutnya sedang disiapkan dan akan terbuka otomatis di dashboard begitu terbit.${
+                extras && extras.pending > 1 ? ` Kamu punya ${extras.pending} tryout tambahan yang menunggu.` : ""
+              }`}
+        </p>
         <div className="mx-auto mt-8 flex max-w-sm items-center gap-3 rounded-2xl bg-white p-4 text-left text-sm">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
             <Clock className="h-4 w-4" />
@@ -59,8 +56,8 @@ function TryoutBought({ tryoutId }: { tryoutId: string }) {
           {EXAM_FORMAT_LABEL}, lengkap dengan pembahasan + cara cepat
         </div>
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link href={tryoutHref(tryout.id)} className={buttonClass("green", "lg")}>Mulai tryout</Link>
-          <Link href="/dashboard" className={buttonClass("outline", "lg")}>Ke Dashboard</Link>
+          {opened && <Link href={tryoutHref(opened.id)} className={buttonClass("green", "lg")}>Mulai tryout</Link>}
+          <Link href="/dashboard" className={buttonClass(opened ? "outline" : "green", "lg")}>Ke Dashboard</Link>
         </div>
       </Panel>
     </main>

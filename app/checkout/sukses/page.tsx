@@ -4,14 +4,14 @@ import { CheckoutSuccess } from "@/components/checkout/CheckoutSuccess";
 
 export const metadata: Metadata = { title: "Pembayaran Berhasil | TryoutApp" };
 
-type Props = { searchParams: Promise<{ tryout?: string }> };
+type Props = { searchParams: Promise<{ item?: string }> };
 
 export default async function CheckoutSuccessPage({ searchParams }: Props) {
-  const { tryout } = await searchParams;
+  const { item } = await searchParams;
   return (
     <>
       <Navbar variant="app" />
-      <CheckoutSuccess tryoutId={tryout && /^skd-\d+$/.test(tryout) ? tryout : undefined} />
+      <CheckoutSuccess extra={item === "soal-tambahan"} />
     </>
   );
 }

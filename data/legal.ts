@@ -73,7 +73,7 @@ export const LEGAL_DOCS: Record<LegalDocId, { title: string; sections: LegalSect
               "**Paket Gratis**: Tryout SKD #1.",
               "**Paket Persiapan**: Tryout SKD #1–#6.",
               "**Paket Lengkap**: Tryout SKD #1–#13 dan Latihan per Kategori (TWK, TIU, TKP).",
-              "**Tryout tambahan** (Tryout SKD #14 dan seterusnya): dibeli satuan, untuk pengguna paket apa pun.",
+              "**Tryout tambahan** (Tryout SKD #14 dan seterusnya): dibeli satuan seharga Rp 15.000, untuk pengguna paket apa pun. Setiap pembelian membuka satu tryout tambahan, berurutan sesuai urutan terbit; jika belum ada yang terbit, akses terbuka otomatis begitu terbit.",
               "Setiap tryout berisi 110 soal (30 TWK, 35 TIU, 45 TKP) dengan waktu 100 menit, dilengkapi skor, pembahasan, dan cara cepat. Tryout yang belum terbit ditandai \"Soal segera tersedia\".",
               "Akses paket berbayar dan tryout tambahan berlaku sampai berakhirnya SKD CPNS 2026.",
             ],

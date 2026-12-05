@@ -88,7 +88,7 @@ export function tryoutHref(id: string): string {
   return id === "skd-1" ? "/tryout" : `/tryout/${id}`;
 }
 
-/** A published Tryout tambahan (#14 and up), and whether the user bought it. */
+/** A published Tryout tambahan (#14 and up), and whether the signed-in user can open it. */
 export interface ExtraTryout {
   id: string;
   number: number;
@@ -96,22 +96,27 @@ export interface ExtraTryout {
   owned: boolean;
 }
 
-/** Published Tryout tambahan, lowest number first, with what the signed-in user bought (admins own all). */
-export async function getExtraTryouts(): Promise<ExtraTryout[]> {
-  const supabase = createClient();
-  const [tryouts, bought, admin] = await Promise.all([
-    supabase.from("tryouts").select("id, number, title").eq("status", "published").eq("min_plan", "tambahan").order("number"),
-    supabase.from("tryout_purchases").select("tryout_id"),
-    supabase.rpc("is_admin"),
-  ]);
-  if (tryouts.error) throw tryouts.error;
-  if (bought.error) throw bought.error;
-  const owned = new Set((bought.data ?? []).map((r) => r.tryout_id as string));
-  return (tryouts.data ?? []).map((t) => ({ id: t.id, number: t.number, title: t.title, owned: admin.data === true || owned.has(t.id) }));
+export interface ExtraTryouts {
+  /** Paid Tryout tambahan slots. Slot n opens the n-th published Tryout tambahan, in publish order. */
+  slots: number;
+  admin: boolean;
+  /** Published Tryout tambahan in unlock order. */
+  tryouts: ExtraTryout[];
+  /** Paid slots still waiting for a Tryout tambahan to be published. */
+  pending: number;
 }
 
-/** DEMO ONLY: buys one Tryout tambahan after the simulated payment (demo_buy_tryout). */
-export async function buyTryoutDemo(id: string): Promise<void> {
-  const { error } = await createClient().rpc("demo_buy_tryout", { p_tryout: id });
+/** Tryout tambahan and the slots of the signed-in user (get_extra_tryouts). Admins own all. */
+export async function getExtraTryouts(): Promise<ExtraTryouts> {
+  const { data, error } = await createClient().rpc("get_extra_tryouts");
   if (error) throw error;
+  const d = data as { slots: number; admin: boolean; tryouts: ExtraTryout[] };
+  return { ...d, pending: d.admin ? 0 : Math.max(0, d.slots - d.tryouts.length) };
+}
+
+/** DEMO ONLY: buys one Tryout tambahan slot after the simulated payment (demo_buy_tryout). Returns the slot count. */
+export async function buyTryoutDemo(): Promise<number> {
+  const { data, error } = await createClient().rpc("demo_buy_tryout");
+  if (error) throw error;
+  return data as number;
 }
