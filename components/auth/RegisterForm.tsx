@@ -7,6 +7,7 @@ import { MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, safeNext } from "@/lib/supabase/config";
+import { LegalLink } from "@/components/legal/LegalModal";
 import { Field, FormMessage, PasswordChecklist, PasswordField, authErrorMessage, isStrongPassword } from "./fields";
 
 export function RegisterForm() {
@@ -80,7 +81,7 @@ export function RegisterForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {error && <FormMessage tone="error">{error}</FormMessage>}
-      <Field id="fullName" name="fullName" label="Nama lengkap" placeholder="Nama sesuai KTP" autoComplete="name" required />
+      <Field id="fullName" name="fullName" label="Nama lengkap" placeholder="Nama lengkap" autoComplete="name" required />
       <Field id="email" name="email" type="email" label="Email" placeholder="nama@email.com" autoComplete="email" required />
       <div>
         <PasswordField
@@ -99,7 +100,10 @@ export function RegisterForm() {
       <PasswordField id="confirm" name="confirm" label="Konfirmasi password" placeholder="Ulangi password" autoComplete="new-password" required />
       <label className="flex items-start gap-3 text-xs text-muted">
         <input type="checkbox" name="terms" className="mt-0.5 h-4 w-4 rounded accent-brand-600" />
-        <span>Saya setuju dengan syarat & ketentuan serta kebijakan privasi TryoutApp.</span>
+        <span>
+          Saya setuju dengan <LegalLink doc="syarat">syarat & ketentuan</LegalLink> serta{" "}
+          <LegalLink doc="privasi">kebijakan privasi</LegalLink> TryoutApp.
+        </span>
       </label>
       <Button type="submit" variant="green" size="lg" className="w-full" disabled={loading || !isSupabaseConfigured}>
         {loading ? "Memproses…" : "Buat Akun"}

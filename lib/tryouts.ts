@@ -87,3 +87,31 @@ export async function getPublishedTryoutIds(): Promise<string[]> {
 export function tryoutHref(id: string): string {
   return id === "skd-1" ? "/tryout" : `/tryout/${id}`;
 }
+
+/** A published Tryout tambahan (#14 and up), and whether the user bought it. */
+export interface ExtraTryout {
+  id: string;
+  number: number;
+  title: string;
+  owned: boolean;
+}
+
+/** Published Tryout tambahan, lowest number first, with what the signed-in user bought (admins own all). */
+export async function getExtraTryouts(): Promise<ExtraTryout[]> {
+  const supabase = createClient();
+  const [tryouts, bought, admin] = await Promise.all([
+    supabase.from("tryouts").select("id, number, title").eq("status", "published").eq("min_plan", "tambahan").order("number"),
+    supabase.from("tryout_purchases").select("tryout_id"),
+    supabase.rpc("is_admin"),
+  ]);
+  if (tryouts.error) throw tryouts.error;
+  if (bought.error) throw bought.error;
+  const owned = new Set((bought.data ?? []).map((r) => r.tryout_id as string));
+  return (tryouts.data ?? []).map((t) => ({ id: t.id, number: t.number, title: t.title, owned: admin.data === true || owned.has(t.id) }));
+}
+
+/** DEMO ONLY: buys one Tryout tambahan after the simulated payment (demo_buy_tryout). */
+export async function buyTryoutDemo(id: string): Promise<void> {
+  const { error } = await createClient().rpc("demo_buy_tryout", { p_tryout: id });
+  if (error) throw error;
+}

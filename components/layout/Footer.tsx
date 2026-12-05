@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { CtaButton } from "@/components/ui/Button";
 import { EXAM_FORMAT } from "@/lib/exam-format";
+import { LegalLink } from "@/components/legal/LegalModal";
 
 export function Footer() {
   return (
@@ -28,7 +29,11 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col gap-2 text-xs text-slate-500 md:flex-row md:justify-between">
-          <p>© {new Date().getFullYear()} TryoutApp. Semua hak dilindungi.</p>
+          <p>
+            © {new Date().getFullYear()} TryoutApp. Semua hak dilindungi. ·{" "}
+            <LegalLink doc="syarat" className="!font-normal !text-slate-400 hover:!text-white">Syarat & Ketentuan</LegalLink> ·{" "}
+            <LegalLink doc="privasi" className="!font-normal !text-slate-400 hover:!text-white">Kebijakan Privasi</LegalLink>
+          </p>
           <p>TryoutApp bukan situs resmi BKN. Pendaftaran CASN resmi hanya di sscasn.bkn.go.id.</p>
         </div>
       </div>

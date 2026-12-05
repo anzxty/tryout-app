@@ -9,14 +9,14 @@ import { getPlan } from "@/data/plans";
 import { getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
 import { usePlan } from "@/lib/usePlan";
 import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
-import { getAttemptReview, getPublishedTryoutIds } from "@/lib/tryouts";
+import { getAttemptReview, getExtraTryouts, getPublishedTryoutIds, tryoutHref, type ExtraTryout } from "@/lib/tryouts";
 import { formatDate } from "@/lib/format";
 import { EXAM_FORMAT } from "@/lib/exam-format";
 import type { AttemptResult, HistoryEntry, InProgressAttempt, Question } from "@/lib/types";
 import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
 import { CtaButton, buttonClass } from "@/components/ui/Button";
 import { PricingCards } from "@/components/pricing/PricingCards";
-import { CatalogCard } from "./CatalogCard";
+import { CatalogCard, ExtraTryoutCard } from "./CatalogCard";
 import { AdminBankCard } from "./AdminBankCard";
 
 /** Consecutive days (ending today or yesterday) with at least one finished tryout. */
@@ -42,6 +42,7 @@ export function Dashboard() {
   const [loadError, setLoadError] = useState(false);
   const [reviewed, setReviewed] = useState<Question[]>([]);
   const [published, setPublished] = useState<string[]>(["skd-1"]);
+  const [extras, setExtras] = useState<ExtraTryout[]>([]);
 
   useEffect(() => {
     if (!userId) return;
@@ -57,6 +58,10 @@ export function Dashboard() {
         if (active) setReviewed(qs);
       })
       .catch(() => active && setLoadError(true));
+    // Tryout tambahan the user owns; failing to load them must not break the dashboard.
+    getExtraTryouts()
+      .then((e) => active && setExtras(e.filter((t) => t.owned)))
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -255,13 +260,21 @@ export function Dashboard() {
             {tryouts.map((t) => (
               <CatalogCard key={t.id} item={{ ...t, available: published.includes(t.id) }} plan={plan} />
             ))}
+            {extras.map((t) => (
+              <CatalogCard
+                key={t.id}
+                item={{ id: t.id, kind: "tryout", title: t.title, subtitle: "Tryout tambahan", minPlan: "lengkap", available: true, href: tryoutHref(t.id), owned: true }}
+                plan={plan}
+              />
+            ))}
+            <ExtraTryoutCard />
           </div>
 
           <h2 className="mt-12 text-2xl font-medium sm:text-3xl">Latihan per Kategori</h2>
-          <p className="mt-1 text-sm text-muted">Latihan tanpa timer per materi, dengan jawaban langsung muncul.</p>
+          <p className="mt-1 text-sm text-muted">Latihan tanpa timer per materi. Cek jawaban kapan saja, lengkap dengan pembahasan dan cara cepat.</p>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {latihan.map((l) => (
-              <CatalogCard key={l.id} item={l} plan={plan} />
+              <CatalogCard key={l.id} item={{ ...l, available: published.length > 0 }} plan={plan} />
             ))}
           </div>
         </section>

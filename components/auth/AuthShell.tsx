@@ -38,7 +38,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           </div>
           <ul className="relative mt-10 space-y-5">
             {benefits.map((b) => (
-              <li key={b.title} className="flex gap-4 rounded-2xl bg-white/10 p-4">
+              <li key={b.title} className="flex gap-4 rounded-2xl border border-white/15 bg-white/15 p-4 backdrop-blur-md">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-700">
                   <b.icon className="h-5 w-5" />
                 </span>

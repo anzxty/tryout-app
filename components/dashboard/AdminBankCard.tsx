@@ -27,7 +27,7 @@ export function AdminBankCard() {
 
   const published = tryouts?.filter((t) => t.status === "published").length ?? 0;
   const drafts = tryouts?.filter((t) => t.status === "draft").length ?? 0;
-  const empty = catalog.length - (tryouts?.length ?? 0);
+  const empty = catalog.length - (tryouts?.filter((t) => t.number <= catalog.length).length ?? 0);
 
   return (
     <Card className="flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">

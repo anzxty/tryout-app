@@ -1,13 +1,13 @@
 import Link from "next/link";
 import clsx from "clsx";
-import { BookOpen, Clock, Lock, PlayCircle } from "lucide-react";
-import type { CatalogItem } from "@/data/catalog";
-import { getPlan } from "@/data/plans";
+import { BookOpen, Clock, Lock, PlayCircle, Plus, ShoppingCart } from "lucide-react";
+import { EXTRA_TRYOUT_PRICE, type CatalogItem } from "@/data/catalog";
+import { formatRupiah, getPlan } from "@/data/plans";
 import { canAccess, type PlanId } from "@/lib/plan";
 import { EXAM_FORMAT } from "@/lib/exam-format";
 
 export function CatalogCard({ item, plan }: { item: CatalogItem; plan: PlanId }) {
-  const open = canAccess(plan, item);
+  const open = item.owned || canAccess(plan, item);
   const ready = open && item.available && item.href;
   const isTryout = item.kind === "tryout";
 
@@ -22,7 +22,9 @@ export function CatalogCard({ item, plan }: { item: CatalogItem; plan: PlanId })
         >
           {isTryout ? item.title.split("#")[1] : item.subtes}
         </span>
-        {!open ? (
+        {item.owned ? (
+          <span className="rounded-full bg-brand-100 px-2.5 py-1 text-[11px] font-semibold text-brand-800">Tambahan</span>
+        ) : !open ? (
           <span className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-muted">
             <Lock className="h-3 w-3" /> {getPlan(item.minPlan).name}
           </span>
@@ -50,6 +52,30 @@ export function CatalogCard({ item, plan }: { item: CatalogItem; plan: PlanId })
             Buka akses
           </Link>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Last card of the Tryout SKD grid: buy extra tryouts one by one, for users who finished their plan's tryouts. */
+export function ExtraTryoutCard() {
+  return (
+    <div className="flex flex-col rounded-2xl border border-brand-200 bg-brand-50 p-5">
+      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white">
+        <Plus className="h-5 w-5" strokeWidth={2.5} />
+      </span>
+      <div className="mt-4 font-semibold">Beli soal tambahan</div>
+      <div className="mt-0.5 text-xs text-muted">Sudah selesai semua? Tambah Tryout SKD satuan.</div>
+      <div className="mt-3 text-[11px] text-muted">
+        <span className="font-semibold text-brand-800">{formatRupiah(EXTRA_TRYOUT_PRICE)}</span> / tryout · {EXAM_FORMAT.questionsPerTryout} soal
+      </div>
+      <div className="mt-auto pt-5">
+        <Link
+          href="/dashboard/beli-soal"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-xs font-semibold text-white hover:bg-brand-700"
+        >
+          <ShoppingCart className="h-3.5 w-3.5" /> Beli soal
+        </Link>
       </div>
     </div>
   );

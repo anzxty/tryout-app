@@ -1,4 +1,5 @@
 import type { PlanId } from "@/lib/plan";
+import { formatRupiah, getPlan } from "@/data/plans";
 import type { Subtes } from "@/lib/types";
 
 export interface CatalogItem {
@@ -11,6 +12,8 @@ export interface CatalogItem {
   available: boolean;
   href?: string;
   subtes?: Subtes;
+  /** A Tryout tambahan the user bought: open whatever their plan. */
+  owned?: boolean;
 }
 
 /** Tryout SKD #1 is free, #2–#6 come with Persiapan, #7–#13 with Lengkap. */
@@ -28,7 +31,16 @@ export const tryouts: CatalogItem[] = Array.from({ length: 13 }, (_, i) => {
 });
 
 export const latihan: CatalogItem[] = [
-  { id: "latihan-twk", kind: "latihan", subtes: "TWK", title: "Latihan TWK", subtitle: "Pancasila, UUD 1945, NKRI, Bhinneka", minPlan: "lengkap", available: false },
-  { id: "latihan-tiu", kind: "latihan", subtes: "TIU", title: "Latihan TIU", subtitle: "Verbal, numerik, figural", minPlan: "lengkap", available: false },
-  { id: "latihan-tkp", kind: "latihan", subtes: "TKP", title: "Latihan TKP", subtitle: "Pelayanan publik, jejaring kerja, dan lainnya", minPlan: "lengkap", available: false },
+  { id: "latihan-twk", kind: "latihan", subtes: "TWK", title: "Latihan TWK", subtitle: "Pancasila, UUD 1945, NKRI, Bhinneka", minPlan: "lengkap", available: false, href: "/latihan/twk" },
+  { id: "latihan-tiu", kind: "latihan", subtes: "TIU", title: "Latihan TIU", subtitle: "Verbal, numerik, figural", minPlan: "lengkap", available: false, href: "/latihan/tiu" },
+  { id: "latihan-tkp", kind: "latihan", subtes: "TKP", title: "Latihan TKP", subtitle: "Pelayanan publik, jejaring kerja, dan lainnya", minPlan: "lengkap", available: false, href: "/latihan/tkp" },
 ];
+
+/** Tryout SKD #14 and up are "Tryout tambahan": not part of any plan, bought one by one. */
+export const EXTRA_TRYOUT_FROM = tryouts.length + 1;
+export const EXTRA_TRYOUT_PRICE = 15_000;
+
+/** "Paket Persiapan", or "Tryout tambahan · Rp 15.000" for #14 and up. */
+export function tryoutTierLabel(n: number): string {
+  return n >= EXTRA_TRYOUT_FROM ? `Tryout tambahan · ${formatRupiah(EXTRA_TRYOUT_PRICE)}` : `Paket ${getPlan(tryouts[n - 1].minPlan).name}`;
+}

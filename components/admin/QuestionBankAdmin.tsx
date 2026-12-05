@@ -22,7 +22,7 @@ import { imageKey, isImageFileName, parseQuestionRows, type ImportRow, type Pars
 import { isZip, readQuestionZip } from "@/lib/zip-upload";
 import { EXAM_FORMAT } from "@/lib/exam-format";
 import { SUBTESTS } from "@/lib/scoring";
-import { tryouts as catalog } from "@/data/catalog";
+import { EXTRA_TRYOUT_FROM, tryoutTierLabel, tryouts as catalog } from "@/data/catalog";
 import { getPlan } from "@/data/plans";
 import type { Subtes } from "@/lib/types";
 import { Badge, Card, Panel } from "@/components/ui/primitives";
@@ -121,8 +121,14 @@ function UploadPanel({
   onImported: (id: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  // Tryout numbers that have nothing yet (a draft must be cancelled before its number is free again).
-  const free = tryouts ? catalog.map((_, i) => i + 1).filter((n) => !tryouts.some((t) => t.number === n)) : [];
+  // Tryout numbers that have nothing yet (a draft must be cancelled before its number is free again),
+  // plus the next Tryout tambahan (#14 and up).
+  const free = tryouts
+    ? [
+        ...catalog.map((_, i) => i + 1).filter((n) => !tryouts.some((t) => t.number === n)),
+        Math.max(EXTRA_TRYOUT_FROM - 1, ...tryouts.map((t) => t.number)) + 1,
+      ]
+    : [];
   const number = target && free.includes(target) ? target : (free[0] ?? null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParseResult | null>(null);
@@ -249,7 +255,7 @@ function UploadPanel({
           >
             {free.map((n) => (
               <option key={n} value={n}>
-                Tryout SKD #{n} · Paket {getPlan(catalog[n - 1].minPlan).name}
+                Tryout SKD #{n} · {tryoutTierLabel(n)}
               </option>
             ))}
           </select>
@@ -429,6 +435,11 @@ function TryoutPanel({
   const [error, setError] = useState<string | null>(null);
 
   const byNumber = new Map((tryouts ?? []).map((t) => [t.number, t]));
+  // #1–#13, then the Tryout tambahan that exist.
+  const numbers = [
+    ...catalog.map((_, i) => i + 1),
+    ...(tryouts ?? []).map((t) => t.number).filter((n) => n >= EXTRA_TRYOUT_FROM).sort((a, b) => a - b),
+  ];
 
   const run = async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
@@ -447,22 +458,21 @@ function TryoutPanel({
     <section>
       <h2 className="text-2xl font-medium sm:text-3xl">Tryout SKD</h2>
       <p className="mt-1 text-sm text-muted">
-        Draf bisa diperiksa dan dibatalkan (soal dan gambarnya dihapus, lalu file bisa diunggah ulang). Tryout yang sudah terbit dikunci.
+        Draf bisa diperiksa dan dibatalkan (soal dan gambarnya dihapus, lalu file bisa diunggah ulang). Tryout yang sudah terbit dikunci. #14 dan seterusnya adalah Tryout tambahan yang dibeli satuan.
       </p>
       {error && <p role="alert" className="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
       <Card className="mt-6 divide-y divide-line">
-        {catalog.map((c, i) => {
-          const n = i + 1;
+        {numbers.map((n) => {
           const t = byNumber.get(n);
           return (
-            <div key={c.id} className="p-4 sm:px-6">
+            <div key={n} className="p-4 sm:px-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface font-display font-semibold">{n}</span>
                   <div>
-                    <div className="text-sm font-semibold">{c.title}</div>
-                    <div className="text-xs text-muted">Paket {getPlan(c.minPlan).name}</div>
+                    <div className="text-sm font-semibold">Tryout SKD #{n}</div>
+                    <div className="text-xs text-muted">{tryoutTierLabel(n)}</div>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -491,7 +501,7 @@ function TryoutPanel({
                         variant="green"
                         disabled={busy !== null}
                         onClick={() => {
-                          if (window.confirm(`Terbitkan ${t.title}? Peserta paket ${getPlan(c.minPlan).name} langsung bisa mengerjakannya dan soalnya dikunci.`))
+                          if (window.confirm(`Terbitkan ${t.title}? ${n >= EXTRA_TRYOUT_FROM ? "Peserta langsung bisa membelinya" : `Peserta paket ${getPlan(catalog[n - 1].minPlan).name} langsung bisa mengerjakannya`} dan soalnya dikunci.`))
                             void run(t.id, () => publishTryout(t.id));
                         }}
                       >

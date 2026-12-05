@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, Loader2, X } from "lucide-react";
 import { SUBTEST_NAMES } from "@/lib/scoring";
 import { getTryout, TryoutLockedError } from "@/lib/tryouts";
+import { formatRupiah } from "@/data/plans";
+import { EXTRA_TRYOUT_PRICE } from "@/data/catalog";
 import { finishAttempt, getOpenAttempt, saveProgress, startAttempt } from "@/lib/attempts";
 import { useUser } from "@/lib/supabase/useUser";
 import { formatClock } from "@/lib/format";
@@ -30,7 +32,7 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [tryout, setTryout] = useState<{ config: ExamConfig; questions: ExamQuestion[] } | null>(null);
-  const [unavailable, setUnavailable] = useState<"missing" | "locked" | null>(null);
+  const [unavailable, setUnavailable] = useState<"missing" | "locked" | "buy" | null>(null);
   const [attempt, setAttempt] = useState<InProgressAttempt | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -71,7 +73,8 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
       })
       .catch((e) => {
         if (!active) return;
-        if (e instanceof TryoutLockedError) setUnavailable("locked");
+        // A Tryout tambahan (#14+) is bought, not part of a plan.
+        if (e instanceof TryoutLockedError) setUnavailable(e.message.includes("tambahan") ? "buy" : "locked");
         else setSaveError("Gagal memuat tryout. Muat ulang halaman.");
       })
       .finally(() => active && setMounted(true));
@@ -137,16 +140,18 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
         <main className="container py-16">
           <Card className="mx-auto max-w-lg p-8 text-center sm:p-10">
             <h1 className="text-2xl font-medium sm:text-3xl">
-              {unavailable === "locked" ? "Tryout ini belum termasuk paketmu" : "Tryout belum tersedia"}
+              {unavailable === "buy" ? "Tryout tambahan ini belum kamu beli" : unavailable === "locked" ? "Tryout ini belum termasuk paketmu" : "Tryout belum tersedia"}
             </h1>
             <p className="mt-3 text-sm text-muted">
-              {unavailable === "locked"
+              {unavailable === "buy"
+                ? `Beli tryout ini satuan seharga ${formatRupiah(EXTRA_TRYOUT_PRICE)} untuk mengerjakannya.`
+                : unavailable === "locked"
                 ? "Upgrade paket untuk membuka tryout ini dan variasi soal lainnya."
                 : "Soal untuk tryout ini sedang disiapkan. Coba tryout lain dulu, ya."}
             </p>
             <div className="mt-8 flex justify-center">
-              <CtaButton href={unavailable === "locked" ? "/dashboard#harga" : "/dashboard"} variant="green">
-                {unavailable === "locked" ? "Lihat Paket" : "Ke Dashboard"}
+              <CtaButton href={unavailable === "buy" ? `/checkout/tryout/${tryoutId}` : unavailable === "locked" ? "/dashboard#harga" : "/dashboard"} variant="green">
+                {unavailable === "buy" ? "Beli tryout ini" : unavailable === "locked" ? "Lihat Paket" : "Ke Dashboard"}
               </CtaButton>
             </div>
           </Card>
