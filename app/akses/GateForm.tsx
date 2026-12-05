@@ -11,7 +11,7 @@ export function GateForm({ next }: { next: string }) {
     <form action={action} className="mt-8 space-y-3 text-left">
       <input type="hidden" name="next" value={next} />
       <label htmlFor="site-password" className="text-sm font-semibold">
-        Kata sandi akses
+        Kata sandi akses awal
       </label>
       <input
         id="site-password"
@@ -30,7 +30,7 @@ export function GateForm({ next }: { next: string }) {
         </p>
       )}
       <Button type="submit" variant="green" size="lg" className="w-full" disabled={pending}>
-        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />} Masuk ke situs
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />} Masuk
       </Button>
     </form>
   );

@@ -5,7 +5,7 @@ import { Panel } from "@/components/ui/primitives";
 import { safeNext } from "@/lib/supabase/config";
 import { GateForm } from "./GateForm";
 
-export const metadata: Metadata = { title: "Akses Terbatas | TryoutApp", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Segera Hadir | TryoutApp", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<{ next?: string }> };
@@ -21,8 +21,8 @@ export default async function AksesPage({ searchParams }: Props) {
         <div className="flex justify-center">
           <Logo />
         </div>
-        <h1 className="mt-8 text-2xl font-medium sm:text-3xl">Akses terbatas</h1>
-        <p className="mt-2 text-sm text-muted">Situs dalam tahap uji coba. Masukkan kata sandi akses untuk melanjutkan.</p>
+        <h1 className="mt-8 text-2xl font-medium sm:text-3xl">Segera hadir</h1>
+        <p className="mt-2 text-sm text-muted">TryoutApp sedang disiapkan untuk SKD CPNS 2026. Punya akses awal? Masukkan kata sandi untuk masuk lebih dulu.</p>
         <GateForm next={next} />
       </Panel>
     </main>
