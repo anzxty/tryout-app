@@ -10,6 +10,14 @@ import { formatRupiah } from "@/data/plans";
 import { EXTRA_TRYOUT_PRICE } from "@/data/catalog";
 import { finishAttempt, getOpenAttempt, saveProgress, startAttempt } from "@/lib/attempts";
 import { useUser } from "@/lib/supabase/useUser";
+import { isSessionEnded, sessionEndedUrl } from "@/lib/session";
+
+/** This account logged in on another device: leave for the sign-in page (answers saved so far stay). */
+function leaveIfSessionEnded(e: unknown): boolean {
+  if (!isSessionEnded(e)) return false;
+  window.location.assign(sessionEndedUrl(window.location.pathname));
+  return true;
+}
 import { formatClock } from "@/lib/format";
 import type { ExamConfig, ExamQuestion, InProgressAttempt, OptionLabel } from "@/lib/types";
 import { Logo } from "@/components/layout/Logo";
@@ -51,7 +59,8 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
       try {
         await finishAttempt(a);
         router.push("/hasil");
-      } catch {
+      } catch (e) {
+        if (leaveIfSessionEnded(e)) return;
         submitted.current = false;
         setBusy(false);
         setSaveError("Gagal mengirim jawaban. Periksa koneksi internet, lalu tekan Selesai lagi.");
@@ -72,7 +81,7 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
         else if (saved) void finish(saved);
       })
       .catch((e) => {
-        if (!active) return;
+        if (!active || leaveIfSessionEnded(e)) return;
         // A Tryout tambahan (#14+) is bought, not part of a plan.
         if (e instanceof TryoutLockedError) setUnavailable(e.message.includes("tambahan") ? "buy" : "locked");
         else setSaveError("Gagal memuat tryout. Muat ulang halaman.");
@@ -89,7 +98,9 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
     saveTimer.current = window.setTimeout(() => {
       saveProgress(a)
         .then(() => setSaveError(null))
-        .catch(() => setSaveError("Jawaban belum tersimpan. Periksa koneksi internet."));
+        .catch((e) => {
+          if (!leaveIfSessionEnded(e)) setSaveError("Jawaban belum tersimpan. Periksa koneksi internet.");
+        });
     }, SAVE_DELAY_MS);
   };
   useEffect(() => () => window.clearTimeout(saveTimer.current), []);
@@ -122,7 +133,8 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
       const a = await startAttempt(config.id, config.title, config.durationMinutes);
       setNow(Date.now());
       setAttempt(a);
-    } catch {
+    } catch (e) {
+      if (leaveIfSessionEnded(e)) return;
       setSaveError("Gagal memulai tryout. Periksa koneksi internet lalu coba lagi.");
     } finally {
       setBusy(false);

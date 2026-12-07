@@ -8,6 +8,7 @@ import {
   isSupabaseConfigured,
   safeNext,
 } from "@/lib/supabase/config";
+import { isSessionEnded, sessionEndedUrl } from "@/lib/session";
 import { SITE_GATE_COOKIE, SITE_GATE_PATH, gateToken, isGatedHost } from "@/lib/site-gate";
 
 export async function middleware(request: NextRequest) {
@@ -52,7 +53,19 @@ export async function middleware(request: NextRequest) {
   // Refreshes the session cookie when needed; must run before any redirect decision.
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
+
+  // This account logged in on another device (one device per account): clear this device's login.
+  if (!user && isSessionEnded(error)) {
+    await supabase.auth.signOut({ scope: "local" });
+    if (isProtected) {
+      const redirect = NextResponse.redirect(new URL(sessionEndedUrl(pathname + search), request.url));
+      response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+      return redirect;
+    }
+    return response;
+  }
 
   if (!user && isProtected) return toLogin();
 

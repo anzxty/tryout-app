@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/supabase/config";
+import { endOtherSessions } from "@/lib/session";
 
 const OTP_TYPES: EmailOtpType[] = ["recovery", "signup", "invite", "magiclink", "email_change", "email"];
 
@@ -23,10 +24,16 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   if (tokenHash && type && OTP_TYPES.includes(type)) {
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      await endOtherSessions(supabase);
+      return NextResponse.redirect(`${origin}${next}`);
+    }
   } else if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      await endOtherSessions(supabase);
+      return NextResponse.redirect(`${origin}${next}`);
+    }
   } else if (!searchParams.has("error")) {
     // Implicit-flow links carry the session in the #fragment, which never reaches the server.
     // A redirect without its own fragment keeps the original one, so /auth/link can read it.

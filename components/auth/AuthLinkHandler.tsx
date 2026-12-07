@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/supabase/config";
+import { endOtherSessions } from "@/lib/session";
 
 /**
  * Signs the user in from an implicit-flow email link (#access_token=…&refresh_token=…),
@@ -25,9 +26,11 @@ export function AuthLinkHandler() {
       router.replace("/masuk?error=link");
       return;
     }
-    createClient()
-      .auth.setSession({ access_token, refresh_token })
-      .then(({ error }) => {
+    const supabase = createClient();
+    supabase.auth
+      .setSession({ access_token, refresh_token })
+      .then(async ({ error }) => {
+        if (!error) await endOtherSessions(supabase);
         router.replace(error ? "/masuk?error=link" : next);
         router.refresh();
       });

@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, safeNext } from "@/lib/supabase/config";
+import { SESSION_ENDED_REASON, endOtherSessions } from "@/lib/session";
 import { Field, FormMessage, PasswordField, authErrorMessage } from "./fields";
 
 export function LoginForm() {
@@ -13,6 +14,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const linkError = params.get("error") === "link";
+  const endedElsewhere = params.get("alasan") === SESSION_ENDED_REASON;
   const [error, setError] = useState<string | null>(linkError ? "Link sudah kedaluwarsa atau tidak valid. Silakan coba lagi." : null);
   const [loading, setLoading] = useState(false);
 
@@ -21,7 +23,8 @@ export function LoginForm() {
     const form = new FormData(e.currentTarget);
     setLoading(true);
     setError(null);
-    const { error } = await createClient().auth.signInWithPassword({
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithPassword({
       email: String(form.get("email")).trim(),
       password: String(form.get("password")),
     });
@@ -30,14 +33,19 @@ export function LoginForm() {
       setLoading(false);
       return;
     }
+    // One device per account: this login signs out the account's other devices.
+    await endOtherSessions(supabase);
     router.replace(next);
     router.refresh();
   }
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate={false}>
-      {params.get("next")?.startsWith("/tryout") && !error && (
+      {params.get("next")?.startsWith("/tryout") && !error && !endedElsewhere && (
         <FormMessage tone="success">Masuk atau daftar dulu untuk mengerjakan tryout gratis.</FormMessage>
+      )}
+      {endedElsewhere && !error && (
+        <FormMessage tone="warning">Akun kamu baru saja masuk di perangkat lain. Silakan masuk kembali.</FormMessage>
       )}
       {error && <FormMessage tone="error">{error}</FormMessage>}
       <Field id="email" name="email" type="email" label="Email" placeholder="nama@email.com" autoComplete="email" required />

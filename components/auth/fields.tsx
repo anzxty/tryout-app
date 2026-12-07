@@ -40,13 +40,13 @@ export function PasswordField({ label, id, ...props }: ComponentProps<"input"> &
   );
 }
 
-export function FormMessage({ tone, children }: { tone: "error" | "success"; children: React.ReactNode }) {
+export function FormMessage({ tone, children }: { tone: "error" | "success" | "warning"; children: React.ReactNode }) {
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
       className={clsx(
         "rounded-2xl p-4 text-sm",
-        tone === "error" ? "bg-red-50 text-red-700" : "bg-brand-50 text-brand-800",
+        tone === "error" ? "bg-red-50 text-red-700" : tone === "warning" ? "bg-amber-50 text-amber-800" : "bg-brand-50 text-brand-800",
       )}
     >
       {children}

@@ -67,6 +67,8 @@ Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000
 - **Admin**: otomatis mendapat Paket Lengkap tanpa membayar (`my_plan()`), lencana Admin di profil, dan kartu Bank Soal di dashboard.
 - Menambah admin: Supabase → Table Editor → `admins` → Insert row, isi `user_id` (lihat di Authentication → Users). Hapus barisnya untuk mencabut. Paket yang benar-benar dibeli tetap tersimpan di `user_plans`.
 
+**Satu perangkat per akun:** login terbaru menang. Setiap kali masuk (password, link konfirmasi, link reset), aplikasi memanggil `end_other_sessions()` sehingga sesi akun di perangkat lain dihapus; perangkat lama diarahkan ke `/masuk?alasan=perangkat-lain` pada klik berikutnya, dan penyimpanan jawaban tryout ditolak (`require_active_session()`, migration 0013). Admin dikecualikan.
+
 ## Struktur
 
 - Soal ada di Supabase (`questions`, `tryouts`), bukan di kode. Peserta menerima soal tanpa kunci (`get_tryout`); nilai dihitung di database (`submit_attempt`); kunci + pembahasan hanya untuk attempt yang sudah selesai (`get_attempt_review`). Latihan memakai `get_practice_questions` (soal tanpa kunci) dan `get_practice_answer` (kunci + pembahasan satu soal, saat diminta); keduanya menolak paket di bawah Lengkap. Akses tryout dicek oleh `can_open_tryout` (admin; Tryout tambahan menurut jumlah pembelian `item = 'tryout_tambahan'` di `orders`, lihat `get_extra_tryouts`; selain itu menurut paket).
