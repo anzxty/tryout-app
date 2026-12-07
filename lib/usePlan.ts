@@ -40,6 +40,14 @@ export async function activatePlanDemo(userId: string, plan: Exclude<PlanId, "gr
   return saved;
 }
 
+/** Reads the plan again after the server changed it (a confirmed payment) and updates every component. */
+export async function refreshPlan(userId: string): Promise<PlanId> {
+  cache.delete(userId);
+  const saved = await loadPlan(userId);
+  listeners.forEach((l) => l(userId, saved));
+  return saved;
+}
+
 /** The signed-in user's plan. `plan` is null while loading or when logged out. */
 export function usePlan() {
   const { user, loading } = useUser();

@@ -40,7 +40,7 @@ function ExtraBought() {
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-float">
           <Check className="h-8 w-8" strokeWidth={3} />
         </span>
-        <div className="mt-6 text-xs font-semibold uppercase tracking-wider text-brand-700">Pembayaran berhasil (demo)</div>
+        <div className="mt-6 text-xs font-semibold uppercase tracking-wider text-brand-700">Pembayaran berhasil</div>
         <h1 className="mt-2 text-3xl font-medium sm:text-4xl">{opened ? `${opened.title} terbuka` : "Soal tambahan sudah dibayar"}</h1>
         <p className="mt-3 text-sm text-muted">
           {opened
@@ -92,7 +92,7 @@ function PlanActivated() {
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-float">
           <Check className="h-8 w-8" strokeWidth={3} />
         </span>
-        <div className="mt-6 text-xs font-semibold uppercase tracking-wider text-brand-700">Pembayaran berhasil (demo)</div>
+        <div className="mt-6 text-xs font-semibold uppercase tracking-wider text-brand-700">Pembayaran berhasil</div>
         <h1 className="mt-2 text-3xl font-medium sm:text-4xl">Paket {plan.name} aktif</h1>
         <p className="mt-3 text-sm text-muted">Akses berlaku sampai SKD 2026. Selamat berlatih!</p>
         <ul className="mx-auto mt-8 max-w-sm space-y-3 text-left">

@@ -9,6 +9,8 @@ import { formatClock } from "@/lib/format";
 import type { PaymentStart } from "@/app/api/payments/route";
 import { Panel } from "@/components/ui/primitives";
 import { Button, buttonClass } from "@/components/ui/Button";
+import { refreshPlan } from "@/lib/usePlan";
+import { useUser } from "@/lib/supabase/useUser";
 import { DemoQr } from "./DemoQr";
 
 const DEMO_MINUTES = 15;
@@ -45,6 +47,8 @@ export function QrisPanel({
   onModeChange?: (mode: "live" | "demo") => void;
 }) {
   const router = useRouter();
+  const { user } = useUser();
+  const userId = user?.id;
   const [state, setState] = useState<State>({ mode: "loading" });
   const [now, setNow] = useState(() => Date.now());
   const [paying, setPaying] = useState(false);
@@ -101,6 +105,8 @@ export function QrisPanel({
       const { status } = (await res.json()) as { status: string };
       if (status === "paid" && !done.current) {
         done.current = true;
+        // The plan the header and success page show was read before paying: read it again first.
+        if (userId) await refreshPlan(userId).catch(() => undefined);
         router.push(successHref(liveId));
       } else if (status === "failed") {
         setState({ mode: "error", message: "Pembayaran ditolak. Silakan buat kode baru dan coba lagi." });
@@ -108,7 +114,7 @@ export function QrisPanel({
     } catch {
       // Offline for a moment: the next poll tries again.
     }
-  }, [liveId, router, successHref]);
+  }, [liveId, router, successHref, userId]);
 
   useEffect(() => {
     if (!liveId) return;
