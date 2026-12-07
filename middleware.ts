@@ -8,7 +8,7 @@ import {
   isSupabaseConfigured,
   safeNext,
 } from "@/lib/supabase/config";
-import { SITE_GATE_COOKIE, SITE_GATE_PATH, gateToken } from "@/lib/site-gate";
+import { SITE_GATE_COOKIE, SITE_GATE_PATH, gateToken, isGatedHost } from "@/lib/site-gate";
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -22,9 +22,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   };
 
-  // Site password gate (pre-launch): on while SITE_PASSWORD is set, before anything else.
+  // Site password gate (pre-launch): only on tryoutapp.id while SITE_PASSWORD is set, before anything else.
   const sitePassword = process.env.SITE_PASSWORD;
-  if (sitePassword && pathname !== SITE_GATE_PATH) {
+  if (sitePassword && isGatedHost(request.headers.get("host")) && pathname !== SITE_GATE_PATH) {
     const token = request.cookies.get(SITE_GATE_COOKIE)?.value;
     if (token !== (await gateToken(sitePassword))) {
       const url = request.nextUrl.clone();

@@ -31,7 +31,7 @@ Vercel men-deploy `main` otomatis. Kode tidak menyimpan domain kecuali `SITE_URL
 
 ### Kata sandi akses (sebelum rilis)
 
-Selama situs belum siap, setiap halaman meminta satu kata sandi bersama di `/akses`. Gerbang aktif bila env `SITE_PASSWORD` diisi (Vercel → Settings → Environment Variables, scope Production, lalu Redeploy). Kata sandi tidak disimpan di repo. Cookie akses berlaku 30 hari; mengganti kata sandi mengeluarkan semua orang dari gerbang. Saat rilis (dan sebelum review Midtrans), hapus variabel itu dan redeploy.
+Selama situs belum siap, setiap halaman di **tryoutapp.id** meminta satu kata sandi bersama di `/akses`. Alamat `tryout-app-roan.vercel.app` (dan preview/localhost) tetap terbuka tanpa kata sandi. Gerbang aktif bila env `SITE_PASSWORD` diisi (Vercel → Settings → Environment Variables, scope Production, lalu Redeploy). Kata sandi tidak disimpan di repo. Cookie akses berlaku 30 hari; mengganti kata sandi mengeluarkan semua orang dari gerbang. Saat rilis (dan sebelum review Midtrans), hapus variabel itu dan redeploy.
 
 ## Menjalankan
 

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/layout/Logo";
 import { Panel } from "@/components/ui/primitives";
 import { safeNext } from "@/lib/supabase/config";
+import { isGatedHost } from "@/lib/site-gate";
 import { GateForm } from "./GateForm";
 
 export const metadata: Metadata = { title: "Segera Hadir | TryoutApp", robots: { index: false, follow: false } };
@@ -13,7 +15,7 @@ type Props = { searchParams: Promise<{ next?: string }> };
 /** Pre-launch gate (see lib/site-gate.ts). */
 export default async function AksesPage({ searchParams }: Props) {
   const next = safeNext((await searchParams).next, "/");
-  if (!process.env.SITE_PASSWORD) redirect(next);
+  if (!process.env.SITE_PASSWORD || !isGatedHost((await headers()).get("host"))) redirect(next);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface px-4 py-12">

@@ -1,10 +1,10 @@
 "use server";
 
 import { timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/supabase/config";
-import { SITE_GATE_COOKIE, SITE_GATE_MAX_AGE, gateToken } from "@/lib/site-gate";
+import { SITE_GATE_COOKIE, SITE_GATE_MAX_AGE, gateToken, isGatedHost } from "@/lib/site-gate";
 
 export type UnlockState = { error?: string } | null;
 
@@ -12,7 +12,7 @@ export type UnlockState = { error?: string } | null;
 export async function unlock(_: UnlockState, form: FormData): Promise<UnlockState> {
   const password = process.env.SITE_PASSWORD ?? "";
   const next = safeNext(String(form.get("next") ?? ""), "/");
-  if (!password) redirect(next);
+  if (!password || !isGatedHost((await headers()).get("host"))) redirect(next);
 
   // Compare hashes of equal length in constant time.
   const [given, expected] = await Promise.all([gateToken(String(form.get("password") ?? "")), gateToken(password)]);
