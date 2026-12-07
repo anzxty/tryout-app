@@ -8,6 +8,7 @@ import { latihan, tryouts } from "@/data/catalog";
 import { getPlan } from "@/data/plans";
 import { getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
 import { usePlan } from "@/lib/usePlan";
+import { canAccess } from "@/lib/plan";
 import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
 import { getAttemptReview, getExtraTryouts, getPublishedTryoutIds, tryoutHref, type ExtraTryout } from "@/lib/tryouts";
 import { formatDate } from "@/lib/format";
@@ -257,12 +258,15 @@ export function Dashboard() {
             <div>
               <h2 className="text-2xl font-medium sm:text-3xl">Tryout SKD</h2>
               <p className="mt-1 text-sm text-muted">
-                {getPlan(plan).tryouts} dari {tryouts.length} tryout terbuka di paket {getPlan(plan).name}.
+                {plan === "lengkap"
+                  ? `Semua ${tryouts.length} tryout terbuka di paket ${getPlan(plan).name}.`
+                  : `${getPlan(plan).tryouts} tryout terbuka di paket ${getPlan(plan).name}. Upgrade paket atau beli soal tambahan untuk variasi baru.`}
               </p>
             </div>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {tryouts.map((t) => (
+            {/* Only the tryouts the user's plan includes; more come from upgrading or buying extras. */}
+            {tryouts.filter((t) => canAccess(plan, t)).map((t) => (
               <CatalogCard key={t.id} item={{ ...t, available: published.includes(t.id) }} plan={plan} />
             ))}
             {extras.map((t) => (

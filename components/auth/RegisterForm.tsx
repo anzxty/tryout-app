@@ -98,8 +98,8 @@ export function RegisterForm() {
         <PasswordChecklist value={password} />
       </div>
       <PasswordField id="confirm" name="confirm" label="Konfirmasi password" placeholder="Ulangi password" autoComplete="new-password" required />
-      <label className="flex items-start gap-3 text-xs text-muted">
-        <input type="checkbox" name="terms" className="mt-0.5 h-4 w-4 rounded accent-brand-600" />
+      <label className="flex items-center gap-3 text-xs text-muted">
+        <input type="checkbox" name="terms" className="h-4 w-4 shrink-0 rounded accent-brand-600" />
         <span>
           Saya setuju dengan <LegalLink doc="syarat">syarat & ketentuan</LegalLink> serta{" "}
           <LegalLink doc="privasi">kebijakan privasi</LegalLink> TryoutApp.
