@@ -1,0 +1,140 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
+/**
+ * Midtrans Core API, QRIS only. Server code only: it reads MIDTRANS_SERVER_KEY.
+ * Sandbox until MIDTRANS_IS_PRODUCTION=true (then also use the production Server Key).
+ */
+
+const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY ?? "";
+export const MIDTRANS_IS_PRODUCTION = process.env.MIDTRANS_IS_PRODUCTION === "true";
+const BASE_URL = MIDTRANS_IS_PRODUCTION ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+
+/** Minutes a QR code stays payable. */
+export const QR_EXPIRY_MINUTES = 15;
+
+/** Sandbox payments are made in this simulator (paste the QR image URL). */
+export const QRIS_SIMULATOR_URL = "https://simulator.sandbox.midtrans.com/v2/qris/index";
+
+export const isMidtransConfigured = () => Boolean(SERVER_KEY);
+
+export type OrderStatus = "pending" | "paid" | "expired" | "failed";
+
+export interface ChargeInput {
+  orderId: string;
+  amount: number;
+  itemName: string;
+  itemId: string;
+  email?: string | null;
+  name?: string | null;
+}
+
+export interface Charge {
+  transactionId: string;
+  qrUrl: string;
+  expiresAt: string;
+}
+
+export class MidtransError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
+
+/** Request body for a QRIS charge. gross_amount equals the single item's price. */
+export function chargeBody(input: ChargeInput) {
+  return {
+    payment_type: "qris",
+    transaction_details: { order_id: input.orderId, gross_amount: input.amount },
+    item_details: [{ id: input.itemId, price: input.amount, quantity: 1, name: input.itemName.slice(0, 50) }],
+    customer_details: {
+      ...(input.name ? { first_name: input.name.slice(0, 50) } : {}),
+      ...(input.email ? { email: input.email } : {}),
+    },
+    qris: { acquirer: "gopay" },
+    custom_expiry: { expiry_duration: QR_EXPIRY_MINUTES, unit: "minute" },
+  };
+}
+
+interface ChargeResponse {
+  status_code?: string;
+  status_message?: string;
+  transaction_id?: string;
+  actions?: { name: string; url: string }[];
+  expiry_time?: string;
+}
+
+/** Reads the QR image URL and expiry from a charge response. Midtrans times are WIB (GMT+7). */
+export function parseCharge(res: ChargeResponse, now = Date.now()): Charge {
+  if (!res.status_code?.startsWith("2") || !res.transaction_id) {
+    throw new MidtransError(res.status_message || "Midtrans menolak transaksi", Number(res.status_code) || undefined);
+  }
+  const action = res.actions?.find((a) => a.name === "generate-qr-code") ?? res.actions?.find((a) => a.name.startsWith("generate-qr-code"));
+  if (!action) throw new MidtransError("Midtrans tidak mengirim kode QR");
+  const expiresAt = res.expiry_time
+    ? new Date(`${res.expiry_time.replace(" ", "T")}+07:00`).toISOString()
+    : new Date(now + QR_EXPIRY_MINUTES * 60_000).toISOString();
+  return { transactionId: res.transaction_id, qrUrl: action.url, expiresAt };
+}
+
+/** Our order status for a Midtrans transaction status. */
+export function toOrderStatus(transactionStatus?: string, fraudStatus?: string): OrderStatus {
+  switch (transactionStatus) {
+    case "settlement":
+      return "paid";
+    case "capture":
+      return !fraudStatus || fraudStatus === "accept" ? "paid" : "pending";
+    case "expire":
+      return "expired";
+    case "deny":
+    case "cancel":
+    case "failure":
+      return "failed";
+    default:
+      return "pending";
+  }
+}
+
+/** Checks a notification's signature_key: SHA512(order_id + status_code + gross_amount + ServerKey). */
+export function verifySignature(
+  n: { order_id?: string; status_code?: string; gross_amount?: string; signature_key?: string },
+  serverKey = SERVER_KEY,
+): boolean {
+  if (!serverKey || !n.order_id || !n.status_code || !n.gross_amount || !n.signature_key) return false;
+  const expected = createHash("sha512").update(`${n.order_id}${n.status_code}${n.gross_amount}${serverKey}`).digest("hex");
+  const given = n.signature_key.toLowerCase();
+  return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!SERVER_KEY) throw new MidtransError("Midtrans belum dikonfigurasi", 503);
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Basic ${Buffer.from(`${SERVER_KEY}:`).toString("base64")}`,
+    },
+    cache: "no-store",
+  });
+  const body = (await res.json().catch(() => ({}))) as T & { status_message?: string };
+  if (!res.ok) throw new MidtransError(body.status_message || `Midtrans HTTP ${res.status}`, res.status);
+  return body;
+}
+
+export async function createQrisCharge(input: ChargeInput): Promise<Charge> {
+  return parseCharge(await call<ChargeResponse>("/v2/charge", { method: "POST", body: JSON.stringify(chargeBody(input)) }));
+}
+
+export interface TransactionStatus {
+  status_code?: string;
+  transaction_id?: string;
+  transaction_status?: string;
+  fraud_status?: string;
+  gross_amount?: string;
+}
+
+/** The transaction's current status straight from Midtrans (null when Midtrans doesn't know the order). */
+export async function getTransactionStatus(orderId: string): Promise<TransactionStatus | null> {
+  const s = await call<TransactionStatus>(`/v2/${encodeURIComponent(orderId)}/status`);
+  return s.status_code === "404" ? null : s;
+}

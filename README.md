@@ -33,6 +33,19 @@ Vercel men-deploy `main` otomatis. Kode tidak menyimpan domain kecuali `SITE_URL
 
 Selama situs belum siap, setiap halaman di **tryoutapp.id** meminta satu kata sandi bersama di `/akses`. Alamat `tryout-app-roan.vercel.app` (dan preview/localhost) tetap terbuka tanpa kata sandi. Gerbang aktif bila env `SITE_PASSWORD` diisi (Vercel → Settings → Environment Variables, scope Production, lalu Redeploy). Kata sandi tidak disimpan di repo. Cookie akses berlaku 30 hari; mengganti kata sandi mengeluarkan semua orang dari gerbang. Saat rilis (dan sebelum review Midtrans), hapus variabel itu dan redeploy.
 
+## Pembayaran QRIS (Midtrans)
+
+Checkout memakai Midtrans Core API (QRIS). Halaman menampilkan kode QR dari Midtrans dan menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout kembali ke tombol demo.
+
+**Variabel (server saja, jangan pernah di-commit):** `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Isi di `.env.local` dan di Vercel → Settings → Environment Variables, lalu Redeploy.
+
+**Sandbox (uji coba):**
+1. Dashboard Midtrans, pilih lingkungan **Sandbox** → Settings → Access Keys → salin Server Key (`SB-Mid-server-…`).
+2. Settings → Configuration → Payment Notification URL: `https://tryoutapp.id/api/midtrans/notification` (rute ini dilewatkan dari kata sandi akses).
+3. Beli paket atau soal tambahan, klik **Salin URL QR**, buka [simulator QRIS](https://simulator.sandbox.midtrans.com/v2/qris/index), tempel, lalu bayar. Halaman checkout lanjut sendiri ke halaman sukses.
+
+**Go-live:** setelah akun merchant disetujui, ganti `MIDTRANS_SERVER_KEY` dengan Server Key produksi, set `MIDTRANS_IS_PRODUCTION=true`, isi Notification URL di dashboard produksi, lalu hapus `demo_activate_plan` dan `demo_buy_tryout` lewat migration baru (siapa pun yang masuk masih bisa memanggilnya).
+
 ## Menjalankan
 
 Butuh Node.js 20+.

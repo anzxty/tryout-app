@@ -1,0 +1,71 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getPlan } from "@/data/plans";
+import { MIDTRANS_IS_PRODUCTION, MidtransError, QRIS_SIMULATOR_URL, createQrisCharge, isMidtransConfigured } from "@/lib/midtrans";
+import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+/** What the checkout page gets back to show the QR. */
+export interface PaymentStart {
+  orderId: string;
+  amount: number;
+  qrUrl: string;
+  expiresAt: string;
+  sandbox: boolean;
+  simulatorUrl: string | null;
+}
+
+/** Starts a QRIS payment: a pending order (price set by the database) and a Midtrans charge. */
+export async function POST(request: NextRequest) {
+  if (!isMidtransConfigured() || !isAdminClientConfigured()) {
+    return NextResponse.json({ error: "Pembayaran belum dikonfigurasi", demo: true }, { status: 503 });
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Silakan masuk dulu" }, { status: 401 });
+
+  const body = (await request.json().catch(() => ({}))) as { item?: string; plan?: string };
+  const item = body.item === "tryout_tambahan" ? "tryout_tambahan" : "plan";
+  const { data: order, error } = await supabase.rpc("create_order", { p_item: item, p_plan: item === "plan" ? body.plan ?? null : null });
+  if (error || !order) {
+    return NextResponse.json({ error: error?.message.includes("sudah aktif") ? error.message : "Pesanan tidak valid" }, { status: 409 });
+  }
+  const o = order as { id: string; amount: number; plan: "persiapan" | "lengkap" | null };
+
+  const admin = createAdminClient();
+  try {
+    const charge = await createQrisCharge({
+      orderId: o.id,
+      amount: o.amount,
+      itemId: item === "plan" ? `paket-${o.plan}` : "tryout-tambahan",
+      itemName: item === "plan" ? `TryoutApp ${getPlan(o.plan!).name}` : "TryoutApp Soal tambahan",
+      email: user.email,
+      name: (user.user_metadata?.full_name as string | undefined) ?? null,
+    });
+    const { error: attachError } = await admin.rpc("attach_charge", {
+      p_order: o.id,
+      p_ref: charge.transactionId,
+      p_qr_url: charge.qrUrl,
+      p_expires: charge.expiresAt,
+    });
+    if (attachError) throw attachError;
+
+    const result: PaymentStart = {
+      orderId: o.id,
+      amount: o.amount,
+      qrUrl: charge.qrUrl,
+      expiresAt: charge.expiresAt,
+      sandbox: !MIDTRANS_IS_PRODUCTION,
+      simulatorUrl: MIDTRANS_IS_PRODUCTION ? null : QRIS_SIMULATOR_URL,
+    };
+    return NextResponse.json(result);
+  } catch (e) {
+    await admin.rpc("fulfil_order", { p_order: o.id, p_ref: null, p_status: "failed", p_provider_status: "charge_error" });
+    console.error("QRIS charge failed", e instanceof MidtransError ? e.message : e);
+    return NextResponse.json({ error: "Kode QRIS gagal dibuat. Coba lagi sebentar lagi." }, { status: 502 });
+  }
+}
