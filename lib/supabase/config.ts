@@ -10,8 +10,11 @@ export const PROTECTED_PREFIXES = ["/tryout", "/latihan", "/hasil", "/dashboard"
 /** Auth pages a logged-in user is sent away from. */
 export const AUTH_PAGES = ["/masuk", "/daftar"];
 
-/** Only allow internal redirect targets, to avoid open redirects. */
+/**
+ * Only allow internal redirect targets, to avoid open redirects. A path must start with one "/" and
+ * contain no backslash or control character: browsers read "/\evil.com" and "/<tab>/evil.com" as "//evil.com".
+ */
 export function safeNext(next: string | null | undefined, fallback = "/dashboard"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
+  if (!next || !next.startsWith("/") || next.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(next)) return fallback;
   return next;
 }

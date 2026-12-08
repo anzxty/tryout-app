@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, Check, Info, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Info, ShieldCheck } from "lucide-react";
 import { formatRupiah } from "@/data/plans";
 import { EXTRA_TRYOUT_FROM, EXTRA_TRYOUT_PRICE } from "@/data/catalog";
 import { EXAM_FORMAT } from "@/lib/exam-format";
-import { buyTryoutDemo, getExtraTryouts, type ExtraTryouts } from "@/lib/tryouts";
+import { getExtraTryouts, type ExtraTryouts } from "@/lib/tryouts";
 import { useUser } from "@/lib/supabase/useUser";
 import { Card } from "@/components/ui/primitives";
 import { QrisPanel } from "./QrisPanel";
@@ -22,7 +22,6 @@ const FEATURES = [
 export function TryoutCheckout() {
   const { user } = useUser();
   const [extras, setExtras] = useState<ExtraTryouts | null>(null);
-  const [demoMode, setDemoMode] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -47,15 +46,6 @@ export function TryoutCheckout() {
       </Link>
       <h1 className="mt-4 text-3xl font-medium sm:text-5xl">Pembayaran</h1>
 
-      {demoMode && (
-        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-        <p>
-          <span className="font-semibold">Mode demo, bukan pembayaran sungguhan.</span> Kode QR di bawah hanya contoh tampilan dan
-            tidak bisa dipindai untuk membayar. Tidak ada uang yang ditarik.
-          </p>
-        </div>
-      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:gap-8">
         <Card className="h-fit p-6 sm:p-8">
@@ -107,10 +97,8 @@ export function TryoutCheckout() {
         </Card>
 
         <QrisPanel
-          onModeChange={(mode) => setDemoMode(mode === "demo")}
           total={EXTRA_TRYOUT_PRICE}
           item="tryout_tambahan"
-          onDemoPay={() => buyTryoutDemo()}
           successHref={(order) => `/checkout/sukses?order=${order}&item=soal-tambahan`}
         />
       </div>

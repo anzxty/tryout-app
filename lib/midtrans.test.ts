@@ -21,6 +21,12 @@ describe("verifySignature", () => {
     expect(verifySignature({ ...n, signature_key: "" }, KEY)).toBe(false);
     expect(verifySignature({ ...n, signature_key: sig }, "")).toBe(false);
   });
+
+  it("rejects fields that are not text instead of crashing", () => {
+    expect(verifySignature({ ...n, signature_key: 123 }, KEY)).toBe(false);
+    expect(verifySignature({ ...n, order_id: { x: 1 }, signature_key: "ab" }, KEY)).toBe(false);
+    expect(verifySignature({ order_id: 1, status_code: 200, gross_amount: 1, signature_key: [] }, KEY)).toBe(false);
+  });
 });
 
 describe("toOrderStatus", () => {

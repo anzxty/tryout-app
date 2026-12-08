@@ -30,16 +30,6 @@ function loadPlan(userId: string): Promise<PlanId> {
   return p;
 }
 
-/** DEMO ONLY: activates a plan after the simulated QRIS payment (database function, upgrade only). */
-export async function activatePlanDemo(userId: string, plan: Exclude<PlanId, "gratis">): Promise<PlanId> {
-  const { data, error } = await createClient().rpc("demo_activate_plan", { p_plan: plan });
-  if (error) throw error;
-  const saved: PlanId = isPlanId(data) ? data : plan;
-  cache.set(userId, Promise.resolve(saved));
-  listeners.forEach((l) => l(userId, saved));
-  return saved;
-}
-
 /** Reads the plan again after the server changed it (a confirmed payment) and updates every component. */
 export async function refreshPlan(userId: string): Promise<PlanId> {
   cache.delete(userId);

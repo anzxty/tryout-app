@@ -114,9 +114,3 @@ export async function getExtraTryouts(): Promise<ExtraTryouts> {
   return { ...d, pending: d.admin ? 0 : Math.max(0, d.slots - d.tryouts.length) };
 }
 
-/** DEMO ONLY: buys one Tryout tambahan slot after the simulated payment (demo_buy_tryout). Returns the slot count. */
-export async function buyTryoutDemo(): Promise<number> {
-  const { data, error } = await createClient().rpc("demo_buy_tryout");
-  if (error) throw error;
-  return data as number;
-}

@@ -35,7 +35,7 @@ Selama situs belum siap, setiap halaman di **tryoutapp.id** meminta satu kata sa
 
 ## Pembayaran QRIS (Midtrans)
 
-Checkout memakai Midtrans Core API (QRIS). Halaman menampilkan kode QR dari Midtrans dan menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout kembali ke tombol demo.
+Checkout memakai Midtrans Core API (QRIS). Halaman menampilkan kode QR dari Midtrans dan menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout menampilkan pesan bahwa pembayaran belum tersedia.
 
 **Variabel (server saja, jangan pernah di-commit):** `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Isi di `.env.local` dan di Vercel → Settings → Environment Variables, lalu Redeploy.
 
@@ -44,7 +44,7 @@ Checkout memakai Midtrans Core API (QRIS). Halaman menampilkan kode QR dari Midt
 2. Settings → Configuration → Payment Notification URL: `https://tryoutapp.id/api/midtrans/notification` (rute ini dilewatkan dari kata sandi akses).
 3. Beli paket atau soal tambahan, klik **Salin URL QR**, buka [simulator QRIS](https://simulator.sandbox.midtrans.com/v2/qris/index), tempel, lalu bayar. Halaman checkout lanjut sendiri ke halaman sukses.
 
-**Go-live:** setelah akun merchant disetujui, ganti `MIDTRANS_SERVER_KEY` dengan Server Key produksi, set `MIDTRANS_IS_PRODUCTION=true`, isi Notification URL di dashboard produksi, lalu hapus `demo_activate_plan` dan `demo_buy_tryout` lewat migration baru (siapa pun yang masuk masih bisa memanggilnya).
+**Go-live:** setelah akun merchant disetujui, ganti `MIDTRANS_SERVER_KEY` dengan Server Key produksi, set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
 
 ## Menjalankan
 
@@ -61,15 +61,15 @@ Buka http://localhost:3000.
 |---|---|
 | `/` | Landing page, CTA ke tryout gratis |
 | `/dashboard` | Dashboard pengguna: riwayat skor, katalog Tryout SKD #1–#13 & latihan per kategori (terkunci sesuai paket), pilihan paket |
-| `/checkout/[plan]` | Pembayaran QRIS **demo** (tidak ada uang ditarik); paket diaktifkan lewat fungsi `demo_activate_plan` |
-| `/checkout/sukses` | Konfirmasi paket aktif (demo) |
+| `/checkout/[plan]` | Pembayaran QRIS lewat Midtrans; paket aktif setelah server mengonfirmasi pembayaran (`fulfil_order`) |
+| `/checkout/sukses` | Konfirmasi paket aktif |
 
-Data akun di Supabase (semua dengan RLS, hanya pemilik yang bisa membaca): `profiles` (nama), `user_plans` + `orders` (paket & pembayaran demo), `attempts` (tryout yang sedang dikerjakan, hasil, dan riwayat). Tidak ada data akun di localStorage. Migrasi ada di `supabase/migrations/`.
+Data akun di Supabase (semua dengan RLS, hanya pemilik yang bisa membaca): `profiles` (nama), `user_plans` + `orders` (paket & pembayaran), `attempts` (tryout yang sedang dikerjakan, hasil, dan riwayat). Tidak ada data akun di localStorage. Migrasi ada di `supabase/migrations/`.
 
 Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000 (#1–#13 + latihan per kategori). Sekali bayar, akses sampai SKD 2026. Format tryout (110 soal: 30 TWK, 35 TIU, 45 TKP; 100 menit; ambang batas 65/80/166) diatur di `lib/exam-format.ts` dan dipakai saat admin membuat tryout baru. Setiap tryout diunggah sebagai satu file berisi 110 soal baru.
 | `/dashboard/bank-soal` | **Admin saja** (tabel `admins`; `/admin/soal` diarahkan ke sini): unduh template Excel, pilih Tryout SKD #N lalu unggah file-nya (satu file = satu tryout, tepat 30/35/45 soal, urutan sesuai file): .xlsx/.csv, atau ZIP berisi Excel + folder gambar untuk soal bergambar (kolom `gambar_url` berisi nama file, mis. `tiu_figural_01.png`; gambar disimpan di bucket Supabase Storage `question-images`, maks. 2 MB per gambar). Semua baris dicek dulu dan disimpan hanya jika tidak ada kesalahan, sebagai draf (`import_tryout`). Draf bisa diperiksa, dibatalkan (soal + gambar dihapus, lalu unggah ulang), atau diterbitkan (dikunci). Daftar soal bisa difilter per tryout |
 | `/tryout/[id]` | Tryout SKD #2–#13 setelah diterbitkan, dan Tryout tambahan (#14 dst.) yang sudah dibeli |
-| `/checkout/soal-tambahan` | Tombol "Beli soal" di dashboard: bayar Rp 15.000 (QRIS demo, `demo_buy_tryout`) untuk satu Tryout tambahan (#14 dst.), lalu `/checkout/sukses?item=soal-tambahan`. Untuk semua paket; bukan bagian paket mana pun dan tidak masuk Latihan per Kategori. Pembelian ke-n membuka Tryout tambahan ke-n menurut urutan terbit; jika belum ada yang terbit, akses terbuka otomatis begitu terbit. Admin mengunggahnya lewat Bank Soal seperti tryout lain |
+| `/checkout/soal-tambahan` | Tombol "Beli soal" di dashboard: bayar Rp 15.000 lewat QRIS Midtrans untuk satu Tryout tambahan (#14 dst.), lalu `/checkout/sukses?item=soal-tambahan`. Untuk semua paket; bukan bagian paket mana pun dan tidak masuk Latihan per Kategori. Pembelian ke-n membuka Tryout tambahan ke-n menurut urutan terbit; jika belum ada yang terbit, akses terbuka otomatis begitu terbit. Admin mengunggahnya lewat Bank Soal seperti tryout lain |
 | `/latihan/twk` · `/tiu` · `/tkp` | **Paket Lengkap** (dan admin): Latihan per Kategori. Soal satu subtes dari semua Tryout SKD yang sudah terbit, diacak; bisa dipilih per materi. Tanpa timer; "Cek jawaban" / "Lihat jawaban" per soal, pembahasan + cara cepat dalam accordion, ringkasan per materi di akhir ("Ulangi yang salah", "Acak ulang"). Progres hanya per sesi (tidak disimpan) |
 | `/tryout` | Tryout SKD #1: 110 soal (30 TWK, 35 TIU, 45 TKP), 100 menit, autosave |
 | `/hasil` | Skor per subtes, ambang batas, pembahasan + cara cepat |

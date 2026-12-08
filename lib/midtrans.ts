@@ -96,10 +96,11 @@ export function toOrderStatus(transactionStatus?: string, fraudStatus?: string):
 
 /** Checks a notification's signature_key: SHA512(order_id + status_code + gross_amount + ServerKey). */
 export function verifySignature(
-  n: { order_id?: string; status_code?: string; gross_amount?: string; signature_key?: string },
+  n: { order_id?: unknown; status_code?: unknown; gross_amount?: unknown; signature_key?: unknown },
   serverKey = SERVER_KEY,
 ): boolean {
-  if (!serverKey || !n.order_id || !n.status_code || !n.gross_amount || !n.signature_key) return false;
+  const text = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+  if (!serverKey || !text(n.order_id) || !text(n.status_code) || !text(n.gross_amount) || !text(n.signature_key)) return false;
   const expected = createHash("sha512").update(`${n.order_id}${n.status_code}${n.gross_amount}${serverKey}`).digest("hex");
   const given = n.signature_key.toLowerCase();
   return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));

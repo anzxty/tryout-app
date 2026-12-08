@@ -19,7 +19,7 @@ export interface PaymentStart {
 /** Starts a QRIS payment: a pending order (price set by the database) and a Midtrans charge. */
 export async function POST(request: NextRequest) {
   if (!isMidtransConfigured() || !isAdminClientConfigured()) {
-    return NextResponse.json({ error: "Pembayaran belum dikonfigurasi", demo: true }, { status: 503 });
+    return NextResponse.json({ error: "Pembayaran belum dikonfigurasi" }, { status: 503 });
   }
 
   const supabase = await createClient();

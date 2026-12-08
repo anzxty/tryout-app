@@ -1,18 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { AlertTriangle, ArrowLeft, Check, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, ShieldCheck } from "lucide-react";
 import { getPlan, formatRupiah } from "@/data/plans";
 import { planIncludes, type PlanId } from "@/lib/plan";
-import { activatePlanDemo, usePlan } from "@/lib/usePlan";
+import { usePlan } from "@/lib/usePlan";
 import { Card, Panel } from "@/components/ui/primitives";
 import { buttonClass } from "@/components/ui/Button";
 import { QrisPanel } from "./QrisPanel";
 
 export function Checkout({ planId }: { planId: Exclude<PlanId, "gratis"> }) {
   const { user, plan: current, loading } = usePlan();
-  const [demoMode, setDemoMode] = useState(false);
   const plan = getPlan(planId);
 
   if (loading || !current || !user) return <div className="min-h-[70vh]" />;
@@ -42,15 +40,6 @@ export function Checkout({ planId }: { planId: Exclude<PlanId, "gratis"> }) {
       </Link>
       <h1 className="mt-4 text-3xl font-medium sm:text-5xl">Pembayaran</h1>
 
-      {demoMode && (
-        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-        <p>
-          <span className="font-semibold">Mode demo, bukan pembayaran sungguhan.</span> Kode QR di bawah hanya contoh tampilan dan
-            tidak bisa dipindai untuk membayar. Tidak ada uang yang ditarik.
-          </p>
-        </div>
-      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:gap-8">
         {/* Order summary */}
@@ -93,11 +82,9 @@ export function Checkout({ planId }: { planId: Exclude<PlanId, "gratis"> }) {
         </Card>
 
         <QrisPanel
-          onModeChange={(mode) => setDemoMode(mode === "demo")}
           total={total}
           item="plan"
           plan={planId}
-          onDemoPay={() => activatePlanDemo(user.id, planId)}
           successHref={(order) => `/checkout/sukses?order=${order}`}
         />
       </div>
