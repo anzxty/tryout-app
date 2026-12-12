@@ -7,7 +7,8 @@ import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
 import { getLatestResult } from "@/lib/attempts";
 import { getAttemptReview, tryoutHref } from "@/lib/tryouts";
 import { EXAM_FORMAT } from "@/lib/exam-format";
-import { useUser } from "@/lib/supabase/useUser";
+import { usePlan } from "@/lib/usePlan";
+import { FREE_TRYOUT_ID } from "@/lib/free-try";
 import { formatDuration } from "@/lib/format";
 import type { AttemptResult, Question, Subtes } from "@/lib/types";
 import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
@@ -46,7 +47,7 @@ function ScoreRing({ value, max, passed }: { value: number; max: number; passed:
 }
 
 export function ResultView() {
-  const { user } = useUser();
+  const { user, plan } = usePlan();
   const userId = user?.id;
   const [result, setResult] = useState<AttemptResult | null | undefined>(undefined);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -97,6 +98,8 @@ export function ResultView() {
     );
   }
 
+  // The free plan has one attempt at its tryout: offer an upgrade instead of a retake.
+  const freeTryUsed = plan === "gratis" && result.tryoutId === FREE_TRYOUT_ID;
   const correctTotal = SUBTESTS.reduce((s, k) => s + result.subtests[k].correct, 0);
 
   const filtered = questions
@@ -198,12 +201,22 @@ export function ResultView() {
         <Card className="flex flex-col justify-between gap-6 p-6 sm:p-8">
           <div>
             <h2 className="text-2xl font-medium">Coba lagi?</h2>
-            <p className="mt-2 text-sm text-muted">Ulangi tryout untuk melihat perkembangan skormu.</p>
+            <p className="mt-2 text-sm text-muted">
+              {freeTryUsed
+                ? "Paket Gratis berisi satu kali percobaan. Upgrade paket untuk mengulang tryout ini dan membuka variasi soal lain."
+                : "Ulangi tryout untuk melihat perkembangan skormu."}
+            </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href={tryoutHref(result.tryoutId)} className={buttonClass("dark", "md")}>
-              <RotateCcw className="h-4 w-4" /> Ulangi Tryout
-            </Link>
+            {freeTryUsed ? (
+              <Link href="/dashboard#harga" className={buttonClass("dark", "md")}>
+                Lihat Paket
+              </Link>
+            ) : (
+              <Link href={tryoutHref(result.tryoutId)} className={buttonClass("dark", "md")}>
+                <RotateCcw className="h-4 w-4" /> Ulangi Tryout
+              </Link>
+            )}
             <Link href="/dashboard" className={buttonClass("outline", "md")}>
               Ke Dashboard
             </Link>

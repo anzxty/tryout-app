@@ -6,7 +6,8 @@ import { BookOpen, Clock, Crown, Flame, PlayCircle, ShieldCheck, Target, Trophy,
 import { useIsAdmin } from "@/lib/admin";
 import { latihan, tryouts } from "@/data/catalog";
 import { getPlan } from "@/data/plans";
-import { getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
+import { getFinishedAttempt, getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
+import { FREE_TRYOUT_ID, tryState } from "@/lib/free-try";
 import { usePlan } from "@/lib/usePlan";
 import { canAccess } from "@/lib/plan";
 import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
@@ -40,6 +41,7 @@ export function Dashboard() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [last, setLast] = useState<AttemptResult | null>(null);
   const [inProgress, setInProgress] = useState<InProgressAttempt | null>(null);
+  const [freeFinished, setFreeFinished] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [reviewed, setReviewed] = useState<Question[]>([]);
   const [published, setPublished] = useState<string[]>(["skd-1"]);
@@ -49,12 +51,13 @@ export function Dashboard() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    Promise.all([getHistory(), getLatestResult(), getOpenAttempt("skd-1"), getPublishedTryoutIds()])
-      .then(async ([h, r, a, p]) => {
+    Promise.all([getHistory(), getLatestResult(), getOpenAttempt(FREE_TRYOUT_ID), getPublishedTryoutIds(), getFinishedAttempt(FREE_TRYOUT_ID)])
+      .then(async ([h, r, a, p, f]) => {
         if (!active) return;
         setHistory(h);
         setLast(r);
         setInProgress(a && a.deadline > Date.now() ? a : null);
+        setFreeFinished(!!f);
         setPublished(p);
         const qs = r ? await getAttemptReview(r.id) : [];
         if (active) setReviewed(qs);
@@ -82,6 +85,9 @@ export function Dashboard() {
     ? [...new Map(reviewed.filter((q) => !isBestAnswer(q, last.answers[q.id]?.choice)).map((q) => [`${q.subtes}-${q.subtopic}`, q])).values()].slice(0, 4)
     : [];
 
+  // The free plan has one attempt at Tryout SKD #1: once finished, its buttons open the result.
+  const freeTry = plan ? tryState(plan, !!inProgress, freeFinished) : "start";
+
   const answeredInProgress = inProgress ? Object.values(inProgress.answers).filter((a) => a.choice).length : 0;
 
   return (
@@ -105,8 +111,8 @@ export function Dashboard() {
           <h1 className="mt-3 text-3xl font-medium sm:text-5xl">Halo, {user?.name.split(" ")[0] ?? "…"} 👋</h1>
           <p className="mt-2 text-sm text-muted">Yuk lanjutkan latihan. Konsisten sedikit setiap hari lebih baik daripada sekali banyak.</p>
         </div>
-        <CtaButton href="/tryout" variant="green">
-          {inProgress ? "Lanjutkan Tryout" : "Mulai Tryout SKD #1"}
+        <CtaButton href={freeTry === "used" ? "/hasil" : "/tryout"} variant="green">
+          {freeTry === "continue" ? "Lanjutkan Tryout" : freeTry === "used" ? "Lihat hasil & pembahasan" : "Mulai Tryout SKD #1"}
         </CtaButton>
       </section>
 
@@ -163,16 +169,27 @@ export function Dashboard() {
               <Badge tone={last.passed ? "green" : "amber"} className="ml-1">{last.passed ? "Lulus" : "Belum lulus"}</Badge>
             </p>
           ) : null}
-          <div className="mt-auto flex flex-wrap gap-3 pt-8">
-            <Link href="/tryout" className={buttonClass("dark", "md")}>
-              <PlayCircle className="h-4 w-4" /> {inProgress ? "Lanjutkan" : last ? "Ulangi Tryout" : "Mulai Sekarang"}
-            </Link>
-            {last && (
-              <Link href="/hasil" className={buttonClass("outline", "md")}>
+          {freeTry === "used" ? (
+            <div className="mt-auto flex flex-wrap gap-3 pt-8">
+              <Link href="/hasil" className={buttonClass("dark", "md")}>
                 Lihat Pembahasan
               </Link>
-            )}
-          </div>
+              <Link href="#harga" className={buttonClass("outline", "md")}>
+                Upgrade untuk mengulang
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-auto flex flex-wrap gap-3 pt-8">
+              <Link href="/tryout" className={buttonClass("dark", "md")}>
+                <PlayCircle className="h-4 w-4" /> {inProgress ? "Lanjutkan" : last ? "Ulangi Tryout" : "Mulai Sekarang"}
+              </Link>
+              {last && (
+                <Link href="/hasil" className={buttonClass("outline", "md")}>
+                  Lihat Pembahasan
+                </Link>
+              )}
+            </div>
+          )}
         </Panel>
 
         <Card className="p-6 sm:p-8">
@@ -267,7 +284,7 @@ export function Dashboard() {
           <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {/* Only the tryouts the user's plan includes; more come from upgrading or buying extras. */}
             {tryouts.filter((t) => canAccess(plan, t)).map((t) => (
-              <CatalogCard key={t.id} item={{ ...t, available: published.includes(t.id) }} plan={plan} />
+              <CatalogCard key={t.id} item={{ ...t, available: published.includes(t.id) }} plan={plan} used={t.id === FREE_TRYOUT_ID && freeTry === "used"} />
             ))}
             {extras.map((t) => (
               <CatalogCard

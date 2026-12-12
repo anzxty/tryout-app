@@ -71,7 +71,7 @@ Paket: Gratis (Tryout SKD #1), Persiapan Rp 50.000 (#1–#6), Lengkap Rp 100.000
 | `/tryout/[id]` | Tryout SKD #2–#13 setelah diterbitkan, dan Tryout tambahan (#14 dst.) yang sudah dibeli |
 | `/checkout/soal-tambahan` | Tombol "Beli soal" di dashboard: bayar Rp 15.000 lewat QRIS Midtrans untuk satu Tryout tambahan (#14 dst.), lalu `/checkout/sukses?item=soal-tambahan`. Untuk semua paket; bukan bagian paket mana pun dan tidak masuk Latihan per Kategori. Pembelian ke-n membuka Tryout tambahan ke-n menurut urutan terbit; jika belum ada yang terbit, akses terbuka otomatis begitu terbit. Admin mengunggahnya lewat Bank Soal seperti tryout lain |
 | `/latihan/twk` · `/tiu` · `/tkp` | **Paket Lengkap** (dan admin): Latihan per Kategori. Soal satu subtes dari semua Tryout SKD yang sudah terbit, diacak; bisa dipilih per materi. Tanpa timer; "Cek jawaban" / "Lihat jawaban" per soal, pembahasan + cara cepat dalam accordion, ringkasan per materi di akhir ("Ulangi yang salah", "Acak ulang"). Progres hanya per sesi (tidak disimpan) |
-| `/tryout` | Tryout SKD #1: 110 soal (30 TWK, 35 TIU, 45 TKP), 100 menit, autosave |
+| `/tryout` | Tryout SKD #1: 110 soal (30 TWK, 35 TIU, 45 TKP), 100 menit, autosave. Paket Gratis: **satu kali percobaan** (konfirmasi sebelum mulai; tryout yang belum selesai dilanjutkan, bukan diulang; waktu berjalan terus). Setelah selesai, halaman ini menampilkan hasilnya dan ajakan upgrade. Ditegakkan di database (`attempts_set_clock`, migration 0016); paket berbayar dan admin bisa mengulang |
 | `/hasil` | Skor per subtes, ambang batas, pembahasan + cara cepat |
 
 ## Jenis pengguna

@@ -92,6 +92,28 @@ export async function finishAttempt(a: InProgressAttempt): Promise<void> {
   if (error) throw error;
 }
 
+/** The latest finished attempt at one tryout (score and date only), or null if there is none. */
+export interface FinishedSummary {
+  id: string;
+  total: number;
+  maxTotal: number;
+  passed: boolean;
+  finishedAt: number;
+}
+
+export async function getFinishedAttempt(tryoutId: string): Promise<FinishedSummary | null> {
+  const { data, error } = await createClient()
+    .from("attempts")
+    .select("id, total, max_total, passed, finished_at")
+    .eq("tryout_id", tryoutId)
+    .eq("status", "finished")
+    .order("finished_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<Pick<AttemptRow, "id" | "total" | "max_total" | "passed" | "finished_at">>();
+  if (error) throw error;
+  return data ? { id: data.id, total: data.total!, maxTotal: data.max_total!, passed: data.passed!, finishedAt: ms(data.finished_at!) } : null;
+}
+
 /** Most recent finished attempt, with answers, for the result page. */
 export async function getLatestResult(): Promise<AttemptResult | null> {
   const { data, error } = await createClient()

@@ -8,8 +8,10 @@ import { SUBTEST_NAMES } from "@/lib/scoring";
 import { getTryout, TryoutLockedError } from "@/lib/tryouts";
 import { formatRupiah } from "@/data/plans";
 import { EXTRA_TRYOUT_PRICE } from "@/data/catalog";
-import { finishAttempt, getOpenAttempt, saveProgress, startAttempt } from "@/lib/attempts";
-import { useUser } from "@/lib/supabase/useUser";
+import { finishAttempt, getFinishedAttempt, getOpenAttempt, saveProgress, startAttempt, type FinishedSummary } from "@/lib/attempts";
+import { FREE_TRYOUT_ID, isFreeAttemptUsed, tryState } from "@/lib/free-try";
+import type { PlanId } from "@/lib/plan";
+import { usePlan } from "@/lib/usePlan";
 import { isSessionEnded, sessionEndedUrl } from "@/lib/session";
 
 /** This account logged in on another device: leave for the sign-in page (answers saved so far stay). */
@@ -24,24 +26,27 @@ import { Logo } from "@/components/layout/Logo";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button, CtaButton } from "@/components/ui/Button";
 import { ExamIntro } from "./ExamIntro";
+import { FreeTryUsed } from "./FreeTryUsed";
 import { QuestionNav } from "./QuestionNav";
 import { FinishDialog } from "./FinishDialog";
 
-export function ExamPlayer({ tryoutId = "skd-1" }: { tryoutId?: string }) {
-  const { user } = useUser();
-  // The middleware only lets signed-in users reach this page; wait for the session to load.
-  if (!user) return <div className="min-h-screen" />;
-  return <ExamSession key={`${user.id}-${tryoutId}`} tryoutId={tryoutId} />;
+export function ExamPlayer({ tryoutId = FREE_TRYOUT_ID }: { tryoutId?: string }) {
+  const { user, plan } = usePlan();
+  // The middleware only lets signed-in users reach this page; wait for the session and plan to load.
+  if (!user || !plan) return <div className="min-h-screen" />;
+  return <ExamSession key={`${user.id}-${tryoutId}-${plan}`} tryoutId={tryoutId} plan={plan} />;
 }
 
 const SAVE_DELAY_MS = 500;
 
-function ExamSession({ tryoutId }: { tryoutId: string }) {
+function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [tryout, setTryout] = useState<{ config: ExamConfig; questions: ExamQuestion[] } | null>(null);
   const [unavailable, setUnavailable] = useState<"missing" | "locked" | "buy" | null>(null);
   const [attempt, setAttempt] = useState<InProgressAttempt | null>(null);
+  /** Free plan, and its one attempt is finished: show that result instead of the intro. */
+  const [used, setUsed] = useState<FinishedSummary | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -72,13 +77,14 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
   // Restore an open attempt from the database (any device), or submit it if time ran out while away.
   useEffect(() => {
     let active = true;
-    Promise.all([getTryout(tryoutId), getOpenAttempt(tryoutId)])
-      .then(([t, saved]) => {
+    Promise.all([getTryout(tryoutId), getOpenAttempt(tryoutId), getFinishedAttempt(tryoutId)])
+      .then(([t, saved, finished]) => {
         if (!active) return;
         if (!t) return setUnavailable("missing");
         setTryout(t);
         if (saved && saved.deadline > Date.now()) setAttempt(saved);
         else if (saved) void finish(saved);
+        else if (finished && tryState(plan, false, true) === "used") setUsed(finished);
       })
       .catch((e) => {
         if (!active || leaveIfSessionEnded(e)) return;
@@ -90,7 +96,7 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
     return () => {
       active = false;
     };
-  }, [finish, tryoutId]);
+  }, [finish, plan, tryoutId]);
 
   // Autosave shortly after the last change.
   const scheduleSave = (a: InProgressAttempt) => {
@@ -135,6 +141,11 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
       setAttempt(a);
     } catch (e) {
       if (leaveIfSessionEnded(e)) return;
+      // Finished in another tab or device meanwhile: show that result.
+      if (isFreeAttemptUsed(e)) {
+        const finished = await getFinishedAttempt(tryout.config.id).catch(() => null);
+        if (finished) return setUsed(finished);
+      }
       setSaveError("Gagal memulai tryout. Periksa koneksi internet lalu coba lagi.");
     } finally {
       setBusy(false);
@@ -187,6 +198,17 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
 
   const { config, questions } = tryout;
 
+  if (!attempt && used) {
+    return (
+      <>
+        <header className="container flex h-16 items-center">
+          <Logo />
+        </header>
+        <FreeTryUsed title={config.title} result={used} />
+      </>
+    );
+  }
+
   if (!attempt) {
     return (
       <>
@@ -196,7 +218,7 @@ function ExamSession({ tryoutId }: { tryoutId: string }) {
         {saveError && (
           <p role="alert" className="container mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{saveError}</p>
         )}
-        <ExamIntro config={config} total={questions.length} onStart={start} starting={busy} />
+        <ExamIntro config={config} total={questions.length} onStart={start} starting={busy} freeTry={plan === "gratis"} />
       </>
     );
   }

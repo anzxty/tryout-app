@@ -1,4 +1,7 @@
-import { BookOpen, CheckCircle2, Clock, Flag, Target } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, BookOpen, CheckCircle2, Clock, Flag, Target } from "lucide-react";
 import { Badge, Panel } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import type { ExamConfig } from "@/lib/types";
@@ -8,12 +11,16 @@ export function ExamIntro({
   total,
   onStart,
   starting = false,
+  freeTry = false,
 }: {
   config: ExamConfig;
   total: number;
   onStart: () => void;
   starting?: boolean;
+  /** The free plan's one attempt: warn, and confirm before the clock starts. */
+  freeTry?: boolean;
 }) {
+  const [confirming, setConfirming] = useState(false);
   // Every question is worth at most correctPoints (TKP: 5 for the best option).
   const maxScore = total * config.correctPoints;
   const rules = [
@@ -43,9 +50,39 @@ export function ExamIntro({
               </div>
             ))}
           </div>
-          <Button variant="green" size="lg" className="mt-8 w-full sm:w-auto" onClick={onStart} disabled={starting}>
-            {starting ? "Menyiapkan…" : "Mulai Tryout Sekarang"}
-          </Button>
+          {freeTry && (
+            <div className="mt-8 flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <p>
+                <span className="font-semibold">Ini satu-satunya kesempatan gratis kamu.</span> Waktu {config.durationMinutes} menit berjalan
+                terus sejak kamu mulai, termasuk jika halaman ditutup. Jawaban yang tersimpan tetap dinilai saat waktu habis.
+              </p>
+            </div>
+          )}
+          {freeTry && confirming ? (
+            <div className="mt-6 rounded-2xl bg-white p-5" role="alertdialog" aria-labelledby="confirm-start">
+              <p id="confirm-start" className="font-semibold">Mulai sekarang?</p>
+              <p className="mt-1 text-sm text-muted">Setelah dimulai, waktu tidak bisa dijeda dan tryout ini tidak bisa diulang di paket Gratis.</p>
+              <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row">
+                <Button variant="outline" size="md" onClick={() => setConfirming(false)} disabled={starting}>
+                  Batal
+                </Button>
+                <Button variant="green" size="md" className="sm:flex-1" onClick={onStart} disabled={starting}>
+                  {starting ? "Menyiapkan…" : "Ya, mulai"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              variant="green"
+              size="lg"
+              className={`${freeTry ? "mt-6" : "mt-8"} w-full sm:w-auto`}
+              onClick={freeTry ? () => setConfirming(true) : onStart}
+              disabled={starting}
+            >
+              {starting ? "Menyiapkan…" : "Mulai Tryout Sekarang"}
+            </Button>
+          )}
         </div>
         <div className="rounded-3xl bg-white p-6">
           <h2 className="font-sans text-base font-semibold">Aturan Tryout</h2>

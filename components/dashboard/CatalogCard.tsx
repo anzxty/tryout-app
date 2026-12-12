@@ -1,12 +1,13 @@
 import Link from "next/link";
 import clsx from "clsx";
-import { BookOpen, Clock, Lock, PlayCircle, Plus, ShoppingCart } from "lucide-react";
+import { BookOpen, Clock, FileText, Lock, PlayCircle, Plus, ShoppingCart } from "lucide-react";
 import { EXTRA_TRYOUT_PRICE, type CatalogItem } from "@/data/catalog";
 import { formatRupiah, getPlan } from "@/data/plans";
 import { canAccess, type PlanId } from "@/lib/plan";
 import { EXAM_FORMAT } from "@/lib/exam-format";
 
-export function CatalogCard({ item, plan }: { item: CatalogItem; plan: PlanId }) {
+/** `used`: the free plan's one attempt at this tryout is finished, so the card opens its result instead. */
+export function CatalogCard({ item, plan, used = false }: { item: CatalogItem; plan: PlanId; used?: boolean }) {
   const open = item.owned || canAccess(plan, item);
   const ready = open && item.available && item.href;
   const isTryout = item.kind === "tryout";
@@ -41,7 +42,11 @@ export function CatalogCard({ item, plan }: { item: CatalogItem; plan: PlanId })
         </div>
       )}
       <div className="mt-auto pt-5">
-        {ready ? (
+        {ready && used ? (
+          <Link href="/hasil" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-xs font-semibold text-ink hover:border-ink">
+            <FileText className="h-3.5 w-3.5" /> Lihat hasil
+          </Link>
+        ) : ready ? (
           <Link href={item.href!} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-white hover:bg-slate-800">
             <PlayCircle className="h-3.5 w-3.5" /> Mulai
           </Link>
