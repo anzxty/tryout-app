@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Clock, Crown, RotateCcw, XCircle } from "lucide-react";
 import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
-import { getLatestResult } from "@/lib/attempts";
+import { getAttemptResult, getLatestResult } from "@/lib/attempts";
 import { getAttemptReview, tryoutHref } from "@/lib/tryouts";
 import { EXAM_FORMAT } from "@/lib/exam-format";
 import { usePlan } from "@/lib/usePlan";
@@ -15,6 +15,8 @@ import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
 import { CtaButton, buttonClass } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
 import { ReviewItem } from "./ReviewItem";
+import { TimeBreakdown } from "./TimeBreakdown";
+import { timeStats } from "@/lib/time-stats";
 
 type Filter = "semua" | "salah" | "ragu" | Subtes;
 
@@ -46,19 +48,21 @@ function ScoreRing({ value, max, passed }: { value: number; max: number; passed:
   );
 }
 
-export function ResultView() {
+export function ResultView({ attemptId }: { attemptId?: string }) {
   const { user, plan } = usePlan();
   const userId = user?.id;
   const [result, setResult] = useState<AttemptResult | null | undefined>(undefined);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [filter, setFilter] = useState<Filter>("semua");
+  /** A question opened from "Paling lama dikerjakan": opened and scrolled to in the review. */
+  const [focus, setFocus] = useState<{ id: string; at: number } | null>(null);
 
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    getLatestResult()
+    (attemptId ? getAttemptResult(attemptId) : getLatestResult())
       .then(async (r) => {
         const qs = r ? await getAttemptReview(r.id) : [];
         if (!active) return;
@@ -69,7 +73,7 @@ export function ResultView() {
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [attemptId, userId]);
 
   if (loadError) {
     return (
@@ -111,6 +115,10 @@ export function ResultView() {
       if (filter === "ragu") return !!a?.flagged;
       return q.subtes === filter;
     });
+
+  // Time per question (null for attempts from before time was recorded).
+  const times = timeStats(questions, result.answers);
+  const pace = questions.length ? (result.deadline - result.startedAt) / 1000 / questions.length : 0;
 
   const wrongCount = questions.filter((q) => !isBestAnswer(q, result.answers[q.id]?.choice)).length;
   const flaggedCount = questions.filter((q) => result.answers[q.id]?.flagged).length;
@@ -168,6 +176,19 @@ export function ResultView() {
         })}
       </section>
 
+      {times && (
+        <TimeBreakdown
+          stats={times}
+          pace={pace}
+          questions={questions}
+          answers={result.answers}
+          onOpen={(id) => {
+            setFilter("semua");
+            setFocus({ id, at: Date.now() });
+          }}
+        />
+      )}
+
       {/* Review */}
       <section>
         <h2 className="text-2xl font-medium sm:text-3xl">Pembahasan & Cara Cepat</h2>
@@ -190,7 +211,7 @@ export function ResultView() {
             <p className="rounded-2xl bg-surface p-6 text-center text-sm text-muted">Tidak ada soal di kategori ini.</p>
           ) : (
             filtered.map(({ q, n }) => (
-              <ReviewItem key={q.id} q={q} n={n} answer={result.answers[q.id]} correctPoints={EXAM_FORMAT.correctPoints} />
+              <ReviewItem key={q.id} q={q} n={n} answer={result.answers[q.id]} correctPoints={EXAM_FORMAT.correctPoints} focus={focus?.id === q.id ? focus.at : 0} />
             ))
           )}
         </div>

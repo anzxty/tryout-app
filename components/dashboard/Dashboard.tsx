@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookOpen, Clock, Crown, Flame, PlayCircle, ShieldCheck, Target, Trophy, TrendingUp } from "lucide-react";
+import { BookOpen, Crown, FileText, Flame, PlayCircle, RotateCcw, ShieldCheck, Target, Trophy, TrendingUp } from "lucide-react";
 import { useIsAdmin } from "@/lib/admin";
 import { latihan, tryouts } from "@/data/catalog";
 import { getPlan } from "@/data/plans";
@@ -14,14 +14,18 @@ import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
 import { getAttemptReview, getExtraTryouts, getPublishedTryoutIds, tryoutHref, type ExtraTryout } from "@/lib/tryouts";
 import { formatDate } from "@/lib/format";
 import { EXAM_FORMAT } from "@/lib/exam-format";
+import { averageSubtests } from "@/lib/subtest-average";
 import type { AttemptResult, HistoryEntry, InProgressAttempt, Question } from "@/lib/types";
-import { Badge, Card, Panel, ProgressBar } from "@/components/ui/primitives";
+import { Badge, Card, ProgressBar } from "@/components/ui/primitives";
 import { CtaButton, buttonClass } from "@/components/ui/Button";
 import { PricingCards } from "@/components/pricing/PricingCards";
 import { CatalogCard, ExtraTryoutCard } from "./CatalogCard";
 import { AdminBankCard } from "./AdminBankCard";
 
 /** Consecutive days (ending today or yesterday) with at least one finished tryout. */
+/** Finished tryouts loaded for the dashboard: enough for every user's whole history. */
+const HISTORY_LIMIT = 1000;
+
 function dayStreak(history: HistoryEntry[]): number {
   const days = new Set(history.map((h) => new Date(h.date).toDateString()));
   const d = new Date();
@@ -51,7 +55,7 @@ export function Dashboard() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    Promise.all([getHistory(), getLatestResult(), getOpenAttempt(FREE_TRYOUT_ID), getPublishedTryoutIds(), getFinishedAttempt(FREE_TRYOUT_ID)])
+    Promise.all([getHistory(HISTORY_LIMIT), getLatestResult(), getOpenAttempt(FREE_TRYOUT_ID), getPublishedTryoutIds(), getFinishedAttempt(FREE_TRYOUT_ID)])
       .then(async ([h, r, a, p, f]) => {
         if (!active) return;
         setHistory(h);
@@ -80,6 +84,9 @@ export function Dashboard() {
   const best = history.length ? Math.max(...history.map((h) => h.total)) : 0;
   const avg = history.length ? Math.round(history.reduce((s, h) => s + h.total, 0) / history.length) : 0;
 
+  // Average per subtest over all finished tryouts
+  const averages = averageSubtests(history);
+
   // Subtopics missed in the last attempt (one badge per subtopic)
   const weak = last
     ? [...new Map(reviewed.filter((q) => !isBestAnswer(q, last.answers[q.id]?.choice)).map((q) => [`${q.subtes}-${q.subtopic}`, q])).values()].slice(0, 4)
@@ -87,8 +94,6 @@ export function Dashboard() {
 
   // The free plan has one attempt at Tryout SKD #1: once finished, its buttons open the result.
   const freeTry = plan ? tryState(plan, !!inProgress, freeFinished) : "start";
-
-  const answeredInProgress = inProgress ? Object.values(inProgress.answers).filter((a) => a.choice).length : 0;
 
   return (
     <main className="container space-y-10 pb-20 pt-6 md:space-y-14 md:pt-10">
@@ -142,66 +147,23 @@ export function Dashboard() {
         ))}
       </section>
 
-      {/* Continue + progress */}
-      <section className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
-        <Panel className="flex flex-col p-6 sm:p-8">
-          <div className="flex items-center justify-between">
-            <Badge tone="green">Gratis</Badge>
-            <span className="flex items-center gap-1 text-xs text-muted">
-              <Clock className="h-3.5 w-3.5" /> {EXAM_FORMAT.minutes} menit
-            </span>
-          </div>
-          <h2 className="mt-4 text-2xl font-medium sm:text-3xl">Tryout SKD #1</h2>
-          <p className="mt-2 text-sm text-muted">
-            {EXAM_FORMAT.perSubtest.TWK} TWK · {EXAM_FORMAT.perSubtest.TIU} TIU · {EXAM_FORMAT.perSubtest.TKP} TKP, dengan pembahasan dan cara cepat di setiap soal.
-          </p>
-          {inProgress ? (
-            <div className="mt-6">
-              <div className="mb-2 flex justify-between text-xs">
-                <span className="font-semibold">Sedang dikerjakan</span>
-                <span className="text-muted">{answeredInProgress}/{EXAM_FORMAT.questionsPerTryout} dijawab</span>
-              </div>
-              <ProgressBar value={answeredInProgress} max={EXAM_FORMAT.questionsPerTryout} />
-            </div>
-          ) : last ? (
-            <p className="mt-6 text-sm">
-              Skor terakhir: <span className="font-semibold">{last.total}/{last.maxTotal}</span>{" "}
-              <Badge tone={last.passed ? "green" : "amber"} className="ml-1">{last.passed ? "Lulus" : "Belum lulus"}</Badge>
-            </p>
-          ) : null}
-          {freeTry === "used" ? (
-            <div className="mt-auto flex flex-wrap gap-3 pt-8">
-              <Link href="/hasil" className={buttonClass("dark", "md")}>
-                Lihat Pembahasan
-              </Link>
-              <Link href="#harga" className={buttonClass("outline", "md")}>
-                Upgrade untuk mengulang
-              </Link>
-            </div>
-          ) : (
-            <div className="mt-auto flex flex-wrap gap-3 pt-8">
-              <Link href="/tryout" className={buttonClass("dark", "md")}>
-                <PlayCircle className="h-4 w-4" /> {inProgress ? "Lanjutkan" : last ? "Ulangi Tryout" : "Mulai Sekarang"}
-              </Link>
-              {last && (
-                <Link href="/hasil" className={buttonClass("outline", "md")}>
-                  Lihat Pembahasan
-                </Link>
-              )}
-            </div>
-          )}
-        </Panel>
-
+      {/* Average score per subtest over all finished tryouts */}
+      <section>
         <Card className="p-6 sm:p-8">
           <div className="flex items-center justify-between">
-            <h2 className="font-sans text-base font-semibold">Skor per Subtes</h2>
+            <div>
+              <h2 className="font-sans text-base font-semibold">Rata-rata Skor per Subtes</h2>
+              <p className="mt-1 text-xs text-muted">
+                {history.length ? `Dari ${history.length} tryout yang sudah selesai` : "Belum ada tryout yang selesai"}
+              </p>
+            </div>
             <span className="text-[11px] text-muted">Garis hitam = ambang batas</span>
           </div>
           <div className="mt-6 space-y-5">
             {SUBTESTS.map((s) => {
-              const v = last?.subtests[s].score ?? 0;
-              const t = last?.subtests[s].threshold ?? EXAM_FORMAT.thresholds[s];
-              const m = last?.subtests[s].max ?? EXAM_FORMAT.perSubtest[s] * EXAM_FORMAT.correctPoints;
+              const v = averages?.[s].score ?? 0;
+              const t = averages?.[s].threshold ?? EXAM_FORMAT.thresholds[s];
+              const m = averages?.[s].max ?? EXAM_FORMAT.perSubtest[s] * EXAM_FORMAT.correctPoints;
               return (
                 <div key={s}>
                   <div className="mb-2 flex items-baseline justify-between">
@@ -218,7 +180,9 @@ export function Dashboard() {
           </div>
           {weak.length > 0 && (
             <div className="mt-8 border-t border-line pt-6">
-              <h3 className="font-sans text-sm font-semibold">Perlu dipelajari lagi</h3>
+              <h3 className="font-sans text-sm font-semibold">
+                Perlu dipelajari lagi <span className="ml-1 text-xs font-normal text-muted">dari tryout terakhir</span>
+              </h3>
               <div className="mt-3 flex flex-wrap gap-2">
                 {weak.map((q) => (
                   <Badge key={q.id} tone="amber">{q.subtes} · {q.subtopic}</Badge>
@@ -248,8 +212,8 @@ export function Dashboard() {
               </Link>
             </div>
           )}
-          {history.slice(0, 5).map((h, i) => (
-            <div key={`${h.date}-${i}`} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+          {history.slice(0, 5).map((h) => (
+            <div key={h.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-sm font-semibold">{h.title}</div>
                 <div className="text-xs text-muted">{formatDate(h.date)}</div>
@@ -262,6 +226,21 @@ export function Dashboard() {
                 ))}
                 <span className="font-display text-lg font-semibold">{h.total}/{h.maxTotal}</span>
                 <Badge tone={h.passed ? "green" : "amber"}>{h.passed ? "Lulus" : "Belum lulus"}</Badge>
+                <div className="flex w-full gap-2 sm:w-auto">
+                  <Link href={`/hasil?attempt=${h.id}`} className={buttonClass("outline", "sm", "flex-1 sm:flex-none")}>
+                    <FileText className="h-4 w-4" /> Lihat hasil
+                  </Link>
+                  {/* The free plan has one attempt at Tryout SKD #1: offer an upgrade instead of a retake. */}
+                  {plan === "gratis" && h.tryoutId === FREE_TRYOUT_ID ? (
+                    <Link href="#harga" className={buttonClass("dark", "sm", "flex-1 sm:flex-none")}>
+                      <Crown className="h-4 w-4" /> Upgrade
+                    </Link>
+                  ) : (
+                    <Link href={tryoutHref(h.tryoutId)} className={buttonClass("dark", "sm", "flex-1 sm:flex-none")}>
+                      <RotateCcw className="h-4 w-4" /> Coba lagi
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           ))}

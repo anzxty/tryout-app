@@ -1,5 +1,6 @@
 "use client";
 
+import { EXAM_FORMAT } from "./exam-format";
 import { createClient } from "./supabase/client";
 import type { Answers, AttemptResult, HistoryEntry, InProgressAttempt, ScoreResult, Subtes } from "./types";
 
@@ -45,6 +46,7 @@ function toResult(r: AttemptRow): AttemptResult {
     answers: r.answers ?? {},
     startedAt: ms(r.started_at),
     finishedAt: ms(r.finished_at!),
+    deadline: ms(r.deadline),
   };
 }
 
@@ -115,6 +117,18 @@ export async function getFinishedAttempt(tryoutId: string): Promise<FinishedSumm
   return data ? { id: data.id, total: data.total!, maxTotal: data.max_total!, passed: data.passed!, finishedAt: ms(data.finished_at!) } : null;
 }
 
+/** One finished attempt of the signed-in user, with answers (null if not theirs or not finished). */
+export async function getAttemptResult(attemptId: string): Promise<AttemptResult | null> {
+  const { data, error } = await createClient()
+    .from("attempts")
+    .select("*")
+    .eq("id", attemptId)
+    .eq("status", "finished")
+    .maybeSingle<AttemptRow>();
+  if (error) throw error;
+  return data ? toResult(data) : null;
+}
+
 /** Most recent finished attempt, with answers, for the result page. */
 export async function getLatestResult(): Promise<AttemptResult | null> {
   const { data, error } = await createClient()
@@ -132,18 +146,30 @@ export async function getLatestResult(): Promise<AttemptResult | null> {
 export async function getHistory(limit = 20): Promise<HistoryEntry[]> {
   const { data, error } = await createClient()
     .from("attempts")
-    .select("finished_at, title, total, max_total, passed, subtests")
+    .select("id, tryout_id, finished_at, title, total, max_total, passed, subtests")
     .eq("status", "finished")
     .order("finished_at", { ascending: false })
     .limit(limit)
-    .returns<Pick<AttemptRow, "finished_at" | "title" | "total" | "max_total" | "passed" | "subtests">[]>();
+    .returns<Pick<AttemptRow, "id" | "tryout_id" | "finished_at" | "title" | "total" | "max_total" | "passed" | "subtests">[]>();
   if (error) throw error;
   return (data ?? []).map((r) => ({
+    id: r.id,
+    tryoutId: r.tryout_id,
     date: ms(r.finished_at!),
     title: r.title,
     total: r.total!,
     maxTotal: r.max_total!,
     passed: r.passed!,
     scores: Object.fromEntries((["TWK", "TIU", "TKP"] as Subtes[]).map((s) => [s, r.subtests?.[s]?.score ?? 0])) as Record<Subtes, number>,
+    subtests: Object.fromEntries(
+      (["TWK", "TIU", "TKP"] as Subtes[]).map((s) => [
+        s,
+        {
+          score: r.subtests?.[s]?.score ?? 0,
+          max: r.subtests?.[s]?.max ?? EXAM_FORMAT.perSubtest[s] * EXAM_FORMAT.correctPoints,
+          threshold: r.subtests?.[s]?.threshold ?? EXAM_FORMAT.thresholds[s],
+        },
+      ]),
+    ) as HistoryEntry["subtests"],
   }));
 }

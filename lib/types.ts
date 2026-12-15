@@ -30,6 +30,8 @@ export interface Question extends ExamQuestion {
 export interface AnswerState {
   choice?: OptionLabel;
   flagged?: boolean;
+  /** Seconds this question was on screen during the exam (lib/time-stats.ts). */
+  seconds?: number;
 }
 
 export type Answers = Record<string, AnswerState>;
@@ -71,6 +73,8 @@ export interface AttemptResult extends ScoreResult {
   answers: Answers;
   startedAt: number;
   finishedAt: number;
+  /** When time ran out: deadline - startedAt is the tryout's duration. */
+  deadline: number;
 }
 
 export interface InProgressAttempt {
@@ -84,10 +88,15 @@ export interface InProgressAttempt {
 }
 
 export interface HistoryEntry {
+  /** The attempt's id, to open its result. */
+  id: string;
+  tryoutId: string;
   date: number;
   title: string;
   total: number;
   maxTotal: number;
   passed: boolean;
   scores: Record<Subtes, number>;
+  /** Per subtest: score, maximum and passing threshold of that tryout. */
+  subtests: Record<Subtes, { score: number; max: number; threshold: number }>;
 }

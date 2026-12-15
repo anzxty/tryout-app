@@ -1,14 +1,34 @@
 "use client";
 
 import clsx from "clsx";
-import { useState } from "react";
-import { Check, ChevronDown, Flag, Lightbulb, X, Zap } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Clock, Flag, Lightbulb, X, Zap } from "lucide-react";
+import { formatSeconds } from "@/lib/time-stats";
 import { bestOption, isBestAnswer, scoreQuestion } from "@/lib/scoring";
 import type { AnswerState, Question } from "@/lib/types";
 import { Badge } from "@/components/ui/primitives";
 
-export function ReviewItem({ q, n, answer, correctPoints }: { q: Question; n: number; answer?: AnswerState; correctPoints: number }) {
+export function ReviewItem({
+  q,
+  n,
+  answer,
+  correctPoints,
+  focus = 0,
+}: {
+  q: Question;
+  n: number;
+  answer?: AnswerState;
+  correctPoints: number;
+  /** Changes (a timestamp) when this question should open and scroll into view. */
+  focus?: number;
+}) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(true);
+    root.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focus]);
   const choice = answer?.choice;
   const best = bestOption(q);
   const ok = isBestAnswer(q, choice);
@@ -16,7 +36,7 @@ export function ReviewItem({ q, n, answer, correctPoints }: { q: Question; n: nu
   const status = !choice ? "blank" : ok ? "correct" : "wrong";
 
   return (
-    <div className="rounded-2xl border border-line bg-white">
+    <div ref={root} className="scroll-mt-24 rounded-2xl border border-line bg-white">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-4 p-4 text-left sm:px-6">
         <span
           className={clsx(
@@ -32,6 +52,11 @@ export function ReviewItem({ q, n, answer, correctPoints }: { q: Question; n: nu
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="grey">{q.subtes}</Badge>
             <span className="text-[11px] text-muted">{q.subtopic}</span>
+            {!!answer?.seconds && (
+              <span className="flex items-center gap-1 text-[11px] text-muted">
+                <Clock className="h-3 w-3" /> {formatSeconds(answer.seconds)}
+              </span>
+            )}
             {answer?.flagged && (
               <Badge tone="amber"><Flag className="h-3 w-3" /> Ragu</Badge>
             )}

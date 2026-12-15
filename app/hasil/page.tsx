@@ -4,11 +4,13 @@ import { ResultView } from "@/components/result/ResultView";
 
 export const metadata: Metadata = { title: "Hasil Tryout | TryoutApp" };
 
-export default function HasilPage() {
+/** /hasil shows the latest finished tryout; /hasil?attempt=<id> shows that attempt (from the dashboard history). */
+export default async function HasilPage({ searchParams }: { searchParams: Promise<{ attempt?: string | string[] }> }) {
+  const { attempt } = await searchParams;
   return (
     <>
       <Navbar variant="app" />
-      <ResultView />
+      <ResultView attemptId={typeof attempt === "string" ? attempt : undefined} />
     </>
   );
 }

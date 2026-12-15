@@ -27,6 +27,7 @@ import { Badge, Card } from "@/components/ui/primitives";
 import { Button, CtaButton } from "@/components/ui/Button";
 import { ExamIntro } from "./ExamIntro";
 import { orderQuestions } from "@/lib/question-order";
+import { addSeconds } from "@/lib/time-stats";
 import { FreeTryUsed } from "./FreeTryUsed";
 import { QuestionNav } from "./QuestionNav";
 import { FinishDialog } from "./FinishDialog";
@@ -39,6 +40,10 @@ export function ExamPlayer({ tryoutId = FREE_TRYOUT_ID }: { tryoutId?: string })
 }
 
 const SAVE_DELAY_MS = 500;
+/** Longest gap between clock ticks still counted as time on a question. */
+const MAX_TICK_GAP_S = 5;
+/** Save counted question time at least this often (seconds). */
+const TIME_SAVE_EVERY_S = 15;
 
 function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
   const router = useRouter();
@@ -55,6 +60,9 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const submitted = useRef(false);
   const saveTimer = useRef<number | undefined>(undefined);
+  // Time per question: seconds on screen not yet merged into the answers, and when time was last counted.
+  const pendingTime = useRef<Record<string, number>>({});
+  const countedUntil = useRef(0);
 
   const finish = useCallback(
     async (a: InProgressAttempt) => {
@@ -99,6 +107,24 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
     };
   }, [finish, plan, tryoutId]);
 
+  /** Adds the time since the last count to the question on screen (only while the tab is visible). */
+  const countTime = (a: InProgressAttempt) => {
+    const t = Date.now();
+    const since = countedUntil.current;
+    countedUntil.current = t;
+    if (!since || !tryout || submitted.current || document.visibilityState !== "visible") return;
+    const id = orderQuestions(tryout.questions, a.order)[a.current]?.id;
+    // Ticks come every second; a longer gap means the device slept, which is not time spent.
+    if (id) pendingTime.current[id] = (pendingTime.current[id] ?? 0) + Math.min(MAX_TICK_GAP_S, (t - since) / 1000);
+  };
+  /** The attempt with all counted time merged into its answers. */
+  const withTime = (a: InProgressAttempt): InProgressAttempt => {
+    countTime(a);
+    const pending = pendingTime.current;
+    pendingTime.current = {};
+    return { ...a, answers: addSeconds(a.answers, pending) };
+  };
+
   // Autosave shortly after the last change.
   const scheduleSave = (a: InProgressAttempt) => {
     window.clearTimeout(saveTimer.current);
@@ -118,18 +144,38 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
     const id = window.setInterval(() => {
       const t = Date.now();
       setNow(t);
-      if (t >= attempt.deadline) void finish(attempt);
+      if (t >= attempt.deadline) return void finish(withTime(attempt));
+      countTime(attempt);
+      // Save the time now and then, so closing the page loses little of it.
+      const pending = Object.values(pendingTime.current).reduce((s, v) => s + v, 0);
+      if (pending >= TIME_SAVE_EVERY_S) update((a) => a);
     }, 1000);
     return () => window.clearInterval(id);
   }, [attempt, finish]);
 
-  const update = (fn: (a: InProgressAttempt) => InProgressAttempt) =>
+  const update = (fn: (a: InProgressAttempt) => InProgressAttempt) => {
+    // Count time against the question on screen before the change (e.g. before moving on).
+    if (attempt) countTime(attempt);
+    const pending = pendingTime.current;
+    pendingTime.current = {};
     setAttempt((prev) => {
       if (!prev) return prev;
-      const next = fn(prev);
+      const next = fn({ ...prev, answers: addSeconds(prev.answers, pending) });
       scheduleSave(next);
       return next;
     });
+  };
+
+  // Hidden tab: count up to now and save. Visible again: start counting from now.
+  useEffect(() => {
+    if (!attempt) return;
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") countedUntil.current = Date.now();
+      else update((a) => a);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  });
 
   const start = async () => {
     if (busy || !tryout) return;
@@ -425,7 +471,7 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
           onCancel={() => setConfirmOpen(false)}
           onConfirm={() => {
             setConfirmOpen(false);
-            void finish(attempt);
+            void finish(withTime(attempt));
           }}
         />
       )}
