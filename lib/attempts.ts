@@ -16,6 +16,7 @@ interface AttemptRow {
   status: "in_progress" | "finished";
   answers: Answers;
   current_index: number;
+  question_order: string[] | null;
   started_at: string;
   deadline: string;
   finished_at: string | null;
@@ -29,7 +30,7 @@ const ms = (iso: string) => new Date(iso).getTime();
 const iso = (t: number) => new Date(t).toISOString();
 
 function toInProgress(r: AttemptRow): InProgressAttempt {
-  return { id: r.id, answers: r.answers ?? {}, current: r.current_index, startedAt: ms(r.started_at), deadline: ms(r.deadline) };
+  return { id: r.id, answers: r.answers ?? {}, current: r.current_index, startedAt: ms(r.started_at), deadline: ms(r.deadline), order: r.question_order ?? undefined };
 }
 
 function toResult(r: AttemptRow): AttemptResult {

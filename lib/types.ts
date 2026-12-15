@@ -79,6 +79,8 @@ export interface InProgressAttempt {
   current: number;
   startedAt: number;
   deadline: number;
+  /** This attempt's question ids in the order shown (random per attempt; older attempts have none). */
+  order?: string[];
 }
 
 export interface HistoryEntry {

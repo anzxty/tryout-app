@@ -26,6 +26,7 @@ import { Logo } from "@/components/layout/Logo";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button, CtaButton } from "@/components/ui/Button";
 import { ExamIntro } from "./ExamIntro";
+import { orderQuestions } from "@/lib/question-order";
 import { FreeTryUsed } from "./FreeTryUsed";
 import { QuestionNav } from "./QuestionNav";
 import { FinishDialog } from "./FinishDialog";
@@ -196,7 +197,9 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
     );
   }
 
-  const { config, questions } = tryout;
+  const { config } = tryout;
+  // Every attempt shows the questions in its own random order (blocks stay TWK, TIU, TKP).
+  const questions = orderQuestions(tryout.questions, attempt?.order);
 
   if (!attempt && used) {
     return (
