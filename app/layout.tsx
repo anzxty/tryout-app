@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "@/lib/site";
+import { DeadlineBanner } from "@/components/layout/DeadlineBanner";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
@@ -22,7 +23,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" className={`${outfit.variable} ${jakarta.variable}`}>
-      <body>{children}</body>
+      <body>
+        <DeadlineBanner />
+        {children}
+      </body>
     </html>
   );
 }
