@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { ArrowUpRight, X } from "lucide-react";
 import { timeLeft } from "@/lib/countdown";
 
-/** SSCASN registration closes 21 Dec 2026, 23:59:00 WIB. The banner disappears after that. */
-const DEADLINE = Date.parse("2026-12-21T23:59:00+07:00");
+/** SSCASN registration closes 27 Dec 2026, 23:59:00 WIB. The banner disappears after that. */
+const DEADLINE = Date.parse("2026-12-27T23:59:00+07:00");
 const SSCASN_URL = "https://sscasn.bkn.go.id";
 /** Remembers a closed banner (per deadline, so a new deadline shows again). */
 const DISMISS_KEY = `deadline-banner-closed-${DEADLINE}`;
@@ -52,10 +52,10 @@ export function DeadlineBanner() {
 
   return (
     <div role="region" aria-label="Batas akhir pendaftaran SSCASN" className="relative bg-amber-400 text-ink">
-      <div className="container flex flex-col gap-3 py-3 md:flex-row md:pr-12 md:items-center md:justify-center md:gap-5">
+      <div className="container flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-center lg:gap-5 lg:pr-12">
         {/* Room on the right for the close button (only the first line reaches it on phones). */}
-        <p className="pr-8 text-sm md:pr-0">
-          <span className="font-semibold">Pendaftaran SSCASN ditutup 21 Des 2026, 23:59 WIB</span>
+        <p className="pr-8 text-sm lg:pr-0">
+          <span className="font-semibold">Pendaftaran SSCASN ditutup 27 Des 2026, 23:59 WIB</span>
           <span className="hidden text-amber-950/80 sm:inline"> · Selesaikan pendaftaranmu sebelum terlambat.</span>
         </p>
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -83,7 +83,7 @@ export function DeadlineBanner() {
       <button
         onClick={close}
         aria-label="Tutup pengumuman"
-        className="absolute right-2 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-amber-950/70 transition-colors hover:bg-amber-950/10 hover:text-ink md:top-1/2 md:-translate-y-1/2"
+        className="absolute right-2 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-amber-950/70 transition-colors hover:bg-amber-950/10 hover:text-ink lg:top-1/2 lg:-translate-y-1/2"
       >
         <X className="h-4 w-4" />
       </button>
