@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { MIDTRANS_IS_PRODUCTION, isMidtransConfigured, isSignatureKeySet, verifySignature } from "@/lib/midtrans";
+import { MIDTRANS_IS_PRODUCTION, isMidtransConfigured, isSignatureKeySet, midtransSetup, verifySignature } from "@/lib/midtrans";
 import { isUuid, settleFromMidtrans } from "@/lib/payments-server";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
       transaction_status: n?.transaction_status,
       merchant_id: n?.merchant_id,
       production: MIDTRANS_IS_PRODUCTION,
+      setup: midtransSetup(),
     });
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }

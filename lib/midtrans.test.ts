@@ -80,3 +80,13 @@ describe("parseCharge", () => {
     expect(() => parseCharge({ status_code: "401", status_message: "Unknown merchant server_key" })).toThrow(MidtransError);
   });
 });
+
+describe("keyKind", () => {
+  it("tells key kinds apart without needing the key", async () => {
+    const { keyKind } = await import("./midtrans");
+    expect(keyKind("")).toBe("missing");
+    expect(keyKind("SB-Mid-server-abc")).toBe("sandbox");
+    expect(keyKind("Mid-server-abc")).toBe("production (legacy)");
+    expect(keyKind("xyz123")).toBe("other format");
+  });
+});

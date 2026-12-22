@@ -5,15 +5,36 @@ import { createHash, timingSafeEqual } from "node:crypto";
  * Sandbox until MIDTRANS_IS_PRODUCTION=true (then also use the production Server Key).
  */
 
-const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY ?? "";
+// Trimmed: a value pasted into Vercel can carry a space or line break, which Midtrans rejects.
+const SERVER_KEY = (process.env.MIDTRANS_SERVER_KEY ?? "").trim();
 /**
  * Since 28 Oct 2026 Midtrans signs notifications with the account's Signature Secret Key
  * (Settings → Access Keys), not with a Server Key. For accounts set up before that, it equals
  * the old default Server Key, so the Server Key stays the fallback.
  */
-const SIGNATURE_KEY = process.env.MIDTRANS_SIGNATURE_KEY || SERVER_KEY;
-export const isSignatureKeySet = () => Boolean(process.env.MIDTRANS_SIGNATURE_KEY);
-export const MIDTRANS_IS_PRODUCTION = process.env.MIDTRANS_IS_PRODUCTION === "true";
+const SIGNATURE_KEY = (process.env.MIDTRANS_SIGNATURE_KEY ?? "").trim() || SERVER_KEY;
+export const isSignatureKeySet = () => Boolean((process.env.MIDTRANS_SIGNATURE_KEY ?? "").trim());
+
+/** What kind of key a value looks like, never any part of it. */
+export function keyKind(key: string): "missing" | "sandbox" | "production (legacy)" | "other format" {
+  if (!key) return "missing";
+  if (key.startsWith("SB-")) return "sandbox";
+  if (key.startsWith("Mid-server-")) return "production (legacy)";
+  return "other format";
+}
+
+/** For logs when Midtrans refuses a key: the mode and the kind of keys set, without revealing them. */
+export function midtransSetup() {
+  const raw = (name: string) => process.env[name] ?? "";
+  return {
+    mode: MIDTRANS_IS_PRODUCTION ? "production" : "sandbox",
+    api: BASE_URL,
+    serverKey: keyKind(SERVER_KEY),
+    signatureKey: isSignatureKeySet() ? "set" : "not set (uses server key)",
+    trimmed: ["MIDTRANS_SERVER_KEY", "MIDTRANS_SIGNATURE_KEY", "MIDTRANS_IS_PRODUCTION"].filter((n) => raw(n) !== raw(n).trim()),
+  };
+}
+export const MIDTRANS_IS_PRODUCTION = (process.env.MIDTRANS_IS_PRODUCTION ?? "").trim().toLowerCase() === "true";
 const BASE_URL = MIDTRANS_IS_PRODUCTION ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
 
 /** Minutes a QR code stays payable. */

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getPlan } from "@/data/plans";
-import { MIDTRANS_IS_PRODUCTION, MidtransError, QRIS_SIMULATOR_URL, createQrisCharge, isMidtransConfigured } from "@/lib/midtrans";
+import { MIDTRANS_IS_PRODUCTION, MidtransError, QRIS_SIMULATOR_URL, createQrisCharge, isMidtransConfigured, midtransSetup } from "@/lib/midtrans";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result);
   } catch (e) {
     await admin.rpc("fulfil_order", { p_order: o.id, p_ref: null, p_status: "failed", p_provider_status: "charge_error" });
-    console.error("QRIS charge failed", e instanceof MidtransError ? e.message : e);
+    console.error("QRIS charge failed", e instanceof MidtransError ? e.message : e, midtransSetup());
     return NextResponse.json({ error: "Kode QRIS gagal dibuat. Coba lagi sebentar lagi." }, { status: 502 });
   }
 }
