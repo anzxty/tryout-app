@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getPlan } from "@/data/plans";
-import { MIDTRANS_IS_PRODUCTION, MidtransError, QRIS_SIMULATOR_URL, createQrisCharge, isMidtransConfigured, midtransSetup } from "@/lib/midtrans";
+import { MIDTRANS_IS_PRODUCTION, MidtransError, PAYMENT_METHOD, QRIS_SIMULATOR_URL, createCharge, isMidtransConfigured, midtransSetup, type PaymentMethod } from "@/lib/midtrans";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,13 +10,16 @@ export const dynamic = "force-dynamic";
 export interface PaymentStart {
   orderId: string;
   amount: number;
+  method: PaymentMethod;
   qrUrl: string;
+  /** GoPay only: opens the GoPay app on a phone. */
+  deeplinkUrl: string | null;
   expiresAt: string;
   sandbox: boolean;
   simulatorUrl: string | null;
 }
 
-/** Starts a QRIS payment: a pending order (price set by the database) and a Midtrans charge. */
+/** Starts a GoPay or QRIS payment: a pending order (price set by the database) and a Midtrans charge. */
 export async function POST(request: NextRequest) {
   if (!isMidtransConfigured() || !isAdminClientConfigured()) {
     return NextResponse.json({ error: "Pembayaran belum dikonfigurasi" }, { status: 503 });
@@ -38,7 +41,7 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   try {
-    const charge = await createQrisCharge({
+    const charge = await createCharge({
       orderId: o.id,
       amount: o.amount,
       itemId: item === "plan" ? `paket-${o.plan}` : "tryout-tambahan",
@@ -57,7 +60,9 @@ export async function POST(request: NextRequest) {
     const result: PaymentStart = {
       orderId: o.id,
       amount: o.amount,
+      method: PAYMENT_METHOD,
       qrUrl: charge.qrUrl,
+      deeplinkUrl: charge.deeplinkUrl,
       expiresAt: charge.expiresAt,
       sandbox: !MIDTRANS_IS_PRODUCTION,
       simulatorUrl: MIDTRANS_IS_PRODUCTION ? null : QRIS_SIMULATOR_URL,
@@ -65,7 +70,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result);
   } catch (e) {
     await admin.rpc("fulfil_order", { p_order: o.id, p_ref: null, p_status: "failed", p_provider_status: "charge_error" });
-    console.error("QRIS charge failed", e instanceof MidtransError ? e.message : e, midtransSetup());
-    return NextResponse.json({ error: "Kode QRIS gagal dibuat. Coba lagi sebentar lagi." }, { status: 502 });
+    console.error("Midtrans charge failed", e instanceof MidtransError ? e.message : e, midtransSetup());
+    return NextResponse.json({ error: "Kode pembayaran gagal dibuat. Coba lagi sebentar lagi." }, { status: 502 });
   }
 }

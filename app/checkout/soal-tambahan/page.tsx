@@ -4,7 +4,7 @@ import { TryoutCheckout } from "@/components/checkout/TryoutCheckout";
 
 export const metadata: Metadata = { title: "Pembayaran | TryoutApp" };
 
-/** "Beli soal tambahan": one Tryout tambahan (#14 and up), paid with the demo QRIS. */
+/** "Beli soal tambahan": one Tryout tambahan (#14 and up), paid through Midtrans (GoPay or QRIS). */
 export default function SoalTambahanCheckoutPage() {
   return (
     <>

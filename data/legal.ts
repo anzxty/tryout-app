@@ -87,8 +87,8 @@ export const LEGAL_DOCS: Record<LegalDocId, { title: string; sections: LegalSect
             ul: [
               "Harga tercantum dalam Rupiah di halaman paket dan pembayaran. Paket dan tryout tambahan dibayar **sekali**, bukan langganan.",
               "Upgrade dari Persiapan ke Lengkap cukup membayar selisih harganya.",
-              "Pembayaran dilakukan melalui QRIS. Kami tidak menerima atau menyimpan data kartu, rekening, atau PIN kamu.",
-              "Akses aktif otomatis setelah pembayaran QRIS berhasil.",
+              "Pembayaran dilakukan melalui GoPay atau QRIS. Kami tidak menerima atau menyimpan data kartu, rekening, atau PIN kamu.",
+              "Akses aktif otomatis setelah pembayaran berhasil.",
             ],
           },
         ],
@@ -200,7 +200,7 @@ export const LEGAL_DOCS: Record<LegalDocId, { title: string; sections: LegalSect
               ],
             },
           },
-          { p: "Kami **tidak** mengumpulkan NIK, nomor HP, atau data kartu/rekening. Pembayaran QRIS ditangani langsung oleh penyedia pembayaran." },
+          { p: "Kami **tidak** mengumpulkan NIK, nomor HP, atau data kartu/rekening. Pembayaran ditangani langsung oleh penyedia pembayaran." },
         ],
       },
       {

@@ -77,7 +77,7 @@ export function Checkout({ planId }: { planId: Exclude<PlanId, "gratis"> }) {
             </div>
           </dl>
           <div className="mt-6 flex items-center gap-2 text-xs text-muted">
-            <ShieldCheck className="h-4 w-4 text-brand-600" /> Pembayaran QRIS diproses oleh Midtrans, payment gateway berizin Bank Indonesia.
+            <ShieldCheck className="h-4 w-4 text-brand-600" /> Pembayaran diproses oleh Midtrans, payment gateway berizin Bank Indonesia.
           </div>
         </Card>
 

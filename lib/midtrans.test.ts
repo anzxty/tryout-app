@@ -43,9 +43,19 @@ describe("toOrderStatus", () => {
 });
 
 describe("chargeBody", () => {
+  const input = { orderId: "o1", amount: 15000, itemId: "tryout_tambahan", itemName: "Soal tambahan", email: "a@b.id" };
+
+  it("uses GoPay unless QRIS is switched on", () => {
+    const body = chargeBody(input);
+    expect(body.payment_type).toBe("gopay");
+    expect(body).toMatchObject({ gopay: { enable_callback: false } });
+    expect(body).not.toHaveProperty("qris");
+  });
+
   it("builds a QRIS charge whose total equals the item price", () => {
-    const body = chargeBody({ orderId: "o1", amount: 15000, itemId: "tryout_tambahan", itemName: "Soal tambahan", email: "a@b.id" });
+    const body = chargeBody(input, "qris");
     expect(body.payment_type).toBe("qris");
+    expect(body).toMatchObject({ qris: { acquirer: "gopay" } });
     expect(body.transaction_details).toEqual({ order_id: "o1", gross_amount: 15000 });
     expect(body.item_details).toEqual([{ id: "tryout_tambahan", price: 15000, quantity: 1, name: "Soal tambahan" }]);
     expect(body.customer_details).toEqual({ email: "a@b.id" });
@@ -68,8 +78,14 @@ describe("parseCharge", () => {
     expect(c).toEqual({
       transactionId: "tx-1",
       qrUrl: "https://api.sandbox.midtrans.com/v2/qris/x/qr-code",
+      deeplinkUrl: null,
       expiresAt: "2026-12-08T03:15:00.000Z",
     });
+  });
+
+  it("keeps GoPay's app link", () => {
+    const c = parseCharge({ ...ok, actions: [...ok.actions, { name: "deeplink-redirect", url: "gojek://gopay/merchanttransfer?tref=x" }] });
+    expect(c.deeplinkUrl).toBe("gojek://gopay/merchanttransfer?tref=x");
   });
 
   it("falls back to 15 minutes when Midtrans sends no expiry", () => {

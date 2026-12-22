@@ -18,7 +18,7 @@ type Live = PaymentStart & { deadline: number };
 type State = { mode: "loading" } | { mode: "live"; order: Live } | { mode: "error"; message: string };
 
 /**
- * QRIS payment: shows Midtrans' QR and waits until the server confirms the payment with Midtrans.
+ * GoPay or QRIS payment: shows Midtrans' QR (and on phones a button that opens GoPay) and waits until the server confirms the payment with Midtrans.
  * The browser never marks an order paid.
  */
 export function QrisPanel({
@@ -53,9 +53,9 @@ export function QrisPanel({
         const p = body as PaymentStart;
         setState({ mode: "live", order: { ...p, deadline: new Date(p.expiresAt).getTime() } });
       } else if (res.status === 503) {
-        setState({ mode: "error", message: "Pembayaran QRIS belum tersedia. Silakan coba lagi nanti." });
+        setState({ mode: "error", message: "Pembayaran belum tersedia. Silakan coba lagi nanti." });
       } else {
-        setState({ mode: "error", message: body.error ?? "Kode QRIS gagal dibuat. Coba lagi." });
+        setState({ mode: "error", message: body.error ?? "Kode pembayaran gagal dibuat. Coba lagi." });
       }
     } catch {
       setState({ mode: "error", message: "Tidak bisa terhubung. Periksa koneksi internet lalu coba lagi." });
@@ -108,7 +108,7 @@ export function QrisPanel({
   if (state.mode === "loading") {
     return (
       <Panel className="flex min-h-96 flex-col items-center justify-center gap-3 p-8 text-sm text-muted">
-        <Loader2 className="h-6 w-6 animate-spin text-brand-600" /> Membuat kode QRIS…
+        <Loader2 className="h-6 w-6 animate-spin text-brand-600" /> Membuat kode pembayaran…
       </Panel>
     );
   }
@@ -130,6 +130,18 @@ export function QrisPanel({
   const live = state.order;
   const remaining = Math.max(0, Math.round((live.deadline - now) / 1000));
   const expired = remaining === 0;
+  const gopay = live.method === "gopay";
+  const steps = gopay
+    ? [
+        { icon: Smartphone, text: "Buka aplikasi GoPay atau Gojek" },
+        { icon: ScanLine, text: "Pindai kode QR, atau tekan Buka GoPay di HP" },
+        { icon: Wallet, text: "Cek nominal lalu bayar" },
+      ]
+    : [
+        { icon: Smartphone, text: "Buka aplikasi bank atau e-wallet" },
+        { icon: ScanLine, text: "Pindai kode QRIS" },
+        { icon: Wallet, text: "Cek nominal lalu bayar" },
+      ];
 
   /** Midtrans' QR image is downloaded as is; if the browser blocks that, it opens in a new tab. */
   async function downloadQr() {
@@ -137,7 +149,7 @@ export function QrisPanel({
       const blob = await (await fetch(live.qrUrl)).blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `tryoutapp-qris-${live.orderId.slice(0, 8)}.png`;
+      a.download = `tryoutapp-${live.method}-${live.orderId.slice(0, 8)}.png`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch {
@@ -155,7 +167,7 @@ export function QrisPanel({
     <Panel className="p-6 sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xl font-semibold">Bayar dengan QRIS</div>
+          <div className="text-xl font-semibold">Bayar dengan {gopay ? "GoPay" : "QRIS"}</div>
           <div className="mt-0.5 truncate text-xs text-muted">No. pesanan {live.orderId.slice(0, 8).toUpperCase()}</div>
         </div>
         <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${expired ? "bg-red-100 text-red-700" : "bg-ink text-white"}`}>
@@ -163,10 +175,17 @@ export function QrisPanel({
         </span>
       </div>
 
+      {gopay && live.deeplinkUrl && !expired && (
+        // A phone can't scan its own screen: open the GoPay app with this order instead.
+        <a href={live.deeplinkUrl} className={`${buttonClass("green", "lg")} mt-6 w-full sm:hidden`}>
+          <Wallet className="h-4 w-4" /> Buka aplikasi GoPay
+        </a>
+      )}
+
       <div className="mx-auto mt-6 max-w-xs rounded-3xl bg-white p-5 shadow-soft">
         <div className="text-[11px] font-semibold text-muted">TryoutApp</div>
         <div className="relative mt-3">
-          <img src={live.qrUrl} alt="Kode QRIS pembayaran" className={`aspect-square w-full ${expired ? "opacity-20" : ""}`} />
+          <img src={live.qrUrl} alt={gopay ? "Kode QR pembayaran GoPay" : "Kode QRIS pembayaran"} className={`aspect-square w-full ${expired ? "opacity-20" : ""}`} />
           {expired && (
             <div className="absolute inset-0 flex items-center justify-center">
               <Button variant="dark" size="sm" onClick={() => void start()}>
@@ -178,6 +197,7 @@ export function QrisPanel({
         <div className="mt-4 text-center">
           <div className="text-[11px] text-muted">Total pembayaran</div>
           <div className="font-display text-2xl font-semibold">{formatRupiah(live.amount ?? total)}</div>
+          {gopay && <div className="mt-2 text-[11px] text-muted">Hanya bisa dibayar dengan aplikasi GoPay atau Gojek.</div>}
         </div>
       </div>
       <div className="mt-4 flex justify-center">
@@ -206,11 +226,7 @@ export function QrisPanel({
       )}
 
       <ol className="mt-7 grid gap-3 sm:grid-cols-3">
-        {[
-          { icon: Smartphone, text: "Buka aplikasi bank atau e-wallet" },
-          { icon: ScanLine, text: "Pindai kode QRIS" },
-          { icon: Wallet, text: "Cek nominal lalu bayar" },
-        ].map((s, i) => (
+        {steps.map((s, i) => (
           <li key={s.text} className="flex items-center gap-3 rounded-2xl bg-white p-3 text-xs sm:flex-col sm:items-start">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
               <s.icon className="h-4 w-4" />

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
- * Midtrans Core API, QRIS only. Server code only: it reads MIDTRANS_SERVER_KEY.
+ * Midtrans Core API: GoPay (QR + app link) or QRIS. Server code only: it reads MIDTRANS_SERVER_KEY.
  * Sandbox until MIDTRANS_IS_PRODUCTION=true (then also use the production Server Key).
  */
 
@@ -28,6 +28,7 @@ export function midtransSetup() {
   const raw = (name: string) => process.env[name] ?? "";
   return {
     mode: MIDTRANS_IS_PRODUCTION ? "production" : "sandbox",
+    method: PAYMENT_METHOD,
     api: BASE_URL,
     serverKey: keyKind(SERVER_KEY),
     signatureKey: isSignatureKeySet() ? "set" : "not set (uses server key)",
@@ -36,6 +37,14 @@ export function midtransSetup() {
 }
 export const MIDTRANS_IS_PRODUCTION = (process.env.MIDTRANS_IS_PRODUCTION ?? "").trim().toLowerCase() === "true";
 const BASE_URL = MIDTRANS_IS_PRODUCTION ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+
+export type PaymentMethod = "gopay" | "qris";
+/**
+ * QRIS needs its own activation at Midtrans (GoPay Dynamic QRIS). Until it is active, GoPay is used:
+ * the same per-order QR, but payable only in the GoPay / Gojek app. MIDTRANS_PAYMENT_METHOD=qris switches.
+ */
+export const PAYMENT_METHOD: PaymentMethod =
+  (process.env.MIDTRANS_PAYMENT_METHOD ?? "").trim().toLowerCase() === "qris" ? "qris" : "gopay";
 
 /** Minutes a QR code stays payable. */
 export const QR_EXPIRY_MINUTES = 15;
@@ -59,6 +68,8 @@ export interface ChargeInput {
 export interface Charge {
   transactionId: string;
   qrUrl: string;
+  /** Opens the GoPay app on a phone (GoPay charges only). */
+  deeplinkUrl: string | null;
   expiresAt: string;
 }
 
@@ -68,17 +79,17 @@ export class MidtransError extends Error {
   }
 }
 
-/** Request body for a QRIS charge. gross_amount equals the single item's price. */
-export function chargeBody(input: ChargeInput) {
+/** Request body for a GoPay or QRIS charge. gross_amount equals the single item's price. */
+export function chargeBody(input: ChargeInput, method: PaymentMethod = PAYMENT_METHOD) {
   return {
-    payment_type: "qris",
+    payment_type: method,
     transaction_details: { order_id: input.orderId, gross_amount: input.amount },
     item_details: [{ id: input.itemId, price: input.amount, quantity: 1, name: input.itemName.slice(0, 50) }],
     customer_details: {
       ...(input.name ? { first_name: input.name.slice(0, 50) } : {}),
       ...(input.email ? { email: input.email } : {}),
     },
-    qris: { acquirer: "gopay" },
+    ...(method === "qris" ? { qris: { acquirer: "gopay" } } : { gopay: { enable_callback: false } }),
     custom_expiry: { expiry_duration: QR_EXPIRY_MINUTES, unit: "minute" },
   };
 }
@@ -98,10 +109,11 @@ export function parseCharge(res: ChargeResponse, now = Date.now()): Charge {
   }
   const action = res.actions?.find((a) => a.name === "generate-qr-code") ?? res.actions?.find((a) => a.name.startsWith("generate-qr-code"));
   if (!action) throw new MidtransError("Midtrans tidak mengirim kode QR");
+  const deeplinkUrl = res.actions?.find((a) => a.name === "deeplink-redirect")?.url ?? null;
   const expiresAt = res.expiry_time
     ? new Date(`${res.expiry_time.replace(" ", "T")}+07:00`).toISOString()
     : new Date(now + QR_EXPIRY_MINUTES * 60_000).toISOString();
-  return { transactionId: res.transaction_id, qrUrl: action.url, expiresAt };
+  return { transactionId: res.transaction_id, qrUrl: action.url, deeplinkUrl, expiresAt };
 }
 
 /** Our order status for a Midtrans transaction status. */
@@ -150,7 +162,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
-export async function createQrisCharge(input: ChargeInput): Promise<Charge> {
+export async function createCharge(input: ChargeInput): Promise<Charge> {
   return parseCharge(await call<ChargeResponse>("/v2/charge", { method: "POST", body: JSON.stringify(chargeBody(input)) }));
 }
 
