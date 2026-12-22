@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, Download, FileArchive, FileSpreadsheet, ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Download, FileArchive, FileSpreadsheet, ImageIcon, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import {
   PAGE_SIZE,
   deleteQuestion,
@@ -31,12 +31,24 @@ import { Tabs } from "@/components/ui/Tabs";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "Terjadi kesalahan.");
 
+/**
+ * Tryout tambahan numbers to list: #14 up to the highest one uploaded or added with "Tambah".
+ * A cancelled draft in between keeps its row, so its number can be uploaded again.
+ */
+function extraNumbers(tryouts: AdminTryout[], addedTo: number): number[] {
+  const last = Math.max(addedTo, ...tryouts.map((t) => t.number));
+  return Array.from({ length: Math.max(0, last - EXTRA_TRYOUT_FROM + 1) }, (_, i) => EXTRA_TRYOUT_FROM + i);
+}
+
 export function QuestionBankAdmin() {
   const [tryouts, setTryouts] = useState<AdminTryout[] | null>(null);
   const [version, setVersion] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [openDraft, setOpenDraft] = useState<string | null>(null);
+  // Highest Tryout tambahan row added by hand; nothing is saved until its file is uploaded.
+  const [addedTo, setAddedTo] = useState(0);
+  const extras = extraNumbers(tryouts ?? [], addedTo);
   const uploadRef = useRef<HTMLDivElement>(null);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -75,6 +87,7 @@ export function QuestionBankAdmin() {
       <div ref={uploadRef} className="scroll-mt-24">
         <UploadPanel
           tryouts={tryouts}
+          extras={extras}
           target={target}
           onTarget={setTarget}
           onImported={(id) => {
@@ -87,6 +100,8 @@ export function QuestionBankAdmin() {
 
       <TryoutPanel
         tryouts={tryouts}
+        extras={extras}
+        onAddedTo={setAddedTo}
         openDraft={openDraft}
         onOpenDraft={setOpenDraft}
         onUpload={(n) => {
@@ -111,22 +126,24 @@ interface ZipInfo {
 
 function UploadPanel({
   tryouts,
+  extras,
   target,
   onTarget,
   onImported,
 }: {
   tryouts: AdminTryout[] | null;
+  extras: number[];
   target: number | null;
   onTarget: (n: number) => void;
   onImported: (id: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   // Tryout numbers that have nothing yet (a draft must be cancelled before its number is free again),
-  // plus the next Tryout tambahan (#14 and up).
+  // including the Tryout tambahan rows (#14 and up), plus the next one.
   const free = tryouts
     ? [
-        ...catalog.map((_, i) => i + 1).filter((n) => !tryouts.some((t) => t.number === n)),
-        Math.max(EXTRA_TRYOUT_FROM - 1, ...tryouts.map((t) => t.number)) + 1,
+        ...[...catalog.map((_, i) => i + 1), ...extras].filter((n) => !tryouts.some((t) => t.number === n)),
+        EXTRA_TRYOUT_FROM + extras.length,
       ]
     : [];
   const number = target && free.includes(target) ? target : (free[0] ?? null);
@@ -420,12 +437,16 @@ function ImagePreview({ rows, images }: { rows: ImportRow[]; images: Map<string,
 
 function TryoutPanel({
   tryouts,
+  extras,
+  onAddedTo,
   openDraft,
   onOpenDraft,
   onUpload,
   onChanged,
 }: {
   tryouts: AdminTryout[] | null;
+  extras: number[];
+  onAddedTo: (n: number) => void;
   openDraft: string | null;
   onOpenDraft: (id: string | null) => void;
   onUpload: (n: number) => void;
@@ -435,11 +456,9 @@ function TryoutPanel({
   const [error, setError] = useState<string | null>(null);
 
   const byNumber = new Map((tryouts ?? []).map((t) => [t.number, t]));
-  // #1–#13, then the Tryout tambahan that exist.
-  const numbers = [
-    ...catalog.map((_, i) => i + 1),
-    ...(tryouts ?? []).map((t) => t.number).filter((n) => n >= EXTRA_TRYOUT_FROM).sort((a, b) => a - b),
-  ];
+  // #1–#13, then the Tryout tambahan rows.
+  const numbers = [...catalog.map((_, i) => i + 1), ...extras];
+  const nextExtra = EXTRA_TRYOUT_FROM + extras.length;
 
   const run = async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
@@ -515,6 +534,17 @@ function TryoutPanel({
                       <Button size="sm" variant="outline" onClick={() => onUpload(n)}>
                         <Upload className="h-4 w-4" /> Unggah file
                       </Button>
+                      {n >= EXTRA_TRYOUT_FROM && n === nextExtra - 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Hapus baris Tryout SKD #${n}`}
+                          title="Hapus baris"
+                          onClick={() => onAddedTo(n - 1)}
+                          className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -523,6 +553,13 @@ function TryoutPanel({
             </div>
           );
         })}
+        {tryouts && (
+          <div className="p-4 sm:px-6">
+            <Button variant="outline" className="w-full" onClick={() => onAddedTo(nextExtra)}>
+              <Plus className="h-4 w-4" /> Tambah Tryout SKD #{nextExtra}
+            </Button>
+          </div>
+        )}
       </Card>
     </section>
   );
