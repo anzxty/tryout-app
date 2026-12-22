@@ -37,14 +37,14 @@ Selama situs belum siap, setiap halaman di **tryoutapp.id** meminta satu kata sa
 
 Checkout memakai Midtrans Core API (QRIS). Halaman menampilkan kode QR dari Midtrans dan menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout menampilkan pesan bahwa pembayaran belum tersedia.
 
-**Variabel (server saja, jangan pernah di-commit):** `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Isi di `.env.local` dan di Vercel → Settings → Environment Variables, lalu Redeploy.
+**Variabel (server saja, jangan pernah di-commit):** `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_IS_PRODUCTION`, `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Isi di `.env.local` dan di Vercel → Settings → Environment Variables, lalu Redeploy.
 
 **Sandbox (uji coba):**
 1. Dashboard Midtrans, pilih lingkungan **Sandbox** → Settings → Access Keys → salin Server Key (`SB-Mid-server-…`).
 2. Settings → Configuration → Payment Notification URL: `https://tryoutapp.id/api/midtrans/notification` (rute ini dilewatkan dari kata sandi akses).
 3. Beli paket atau soal tambahan, klik **Salin URL QR**, buka [simulator QRIS](https://simulator.sandbox.midtrans.com/v2/qris/index), tempel, lalu bayar. Halaman checkout lanjut sendiri ke halaman sukses.
 
-**Go-live:** setelah akun merchant disetujui, ganti `MIDTRANS_SERVER_KEY` dengan Server Key produksi, set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
+**Go-live:** setelah akun merchant disetujui, buat Server Key produksi (Settings → Access Keys → Generate server key; izin **Core API: Write**, lainnya None) dan isi ke `MIDTRANS_SERVER_KEY`. Isi `MIDTRANS_SIGNATURE_KEY` dengan **Signature Secret Key** dari halaman yang sama: sejak 28 Okt 2026 Midtrans menandatangani notifikasi dengan kunci itu, bukan Server Key. Set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
 
 ## Menjalankan
 

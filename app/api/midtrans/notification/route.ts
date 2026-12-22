@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { MIDTRANS_IS_PRODUCTION, isMidtransConfigured, verifySignature } from "@/lib/midtrans";
+import { MIDTRANS_IS_PRODUCTION, isMidtransConfigured, isSignatureKeySet, verifySignature } from "@/lib/midtrans";
 import { isUuid, settleFromMidtrans } from "@/lib/payments-server";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,9 @@ export async function POST(request: NextRequest) {
           ? "MIDTRANS_SERVER_KEY not set"
           : !n.order_id || !n.status_code || !n.gross_amount || !n.signature_key
             ? "fields missing"
-            : "signature mismatch (server key differs from the one Midtrans signs with)",
+            : isSignatureKeySet()
+              ? "signature mismatch (MIDTRANS_SIGNATURE_KEY differs from the Signature Secret Key)"
+              : "signature mismatch (set MIDTRANS_SIGNATURE_KEY to the Signature Secret Key)",
       order_id: n?.order_id,
       status_code: n?.status_code,
       gross_amount: n?.gross_amount,

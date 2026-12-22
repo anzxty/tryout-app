@@ -6,6 +6,13 @@ import { createHash, timingSafeEqual } from "node:crypto";
  */
 
 const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY ?? "";
+/**
+ * Since 28 Oct 2026 Midtrans signs notifications with the account's Signature Secret Key
+ * (Settings → Access Keys), not with a Server Key. For accounts set up before that, it equals
+ * the old default Server Key, so the Server Key stays the fallback.
+ */
+const SIGNATURE_KEY = process.env.MIDTRANS_SIGNATURE_KEY || SERVER_KEY;
+export const isSignatureKeySet = () => Boolean(process.env.MIDTRANS_SIGNATURE_KEY);
 export const MIDTRANS_IS_PRODUCTION = process.env.MIDTRANS_IS_PRODUCTION === "true";
 const BASE_URL = MIDTRANS_IS_PRODUCTION ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
 
@@ -94,10 +101,10 @@ export function toOrderStatus(transactionStatus?: string, fraudStatus?: string):
   }
 }
 
-/** Checks a notification's signature_key: SHA512(order_id + status_code + gross_amount + ServerKey). */
+/** Checks a notification's signature_key: SHA512(order_id + status_code + gross_amount + Signature Secret Key). */
 export function verifySignature(
   n: { order_id?: unknown; status_code?: unknown; gross_amount?: unknown; signature_key?: unknown },
-  serverKey = SERVER_KEY,
+  serverKey = SIGNATURE_KEY,
 ): boolean {
   const text = (v: unknown): v is string => typeof v === "string" && v.length > 0;
   if (!serverKey || !text(n.order_id) || !text(n.status_code) || !text(n.gross_amount) || !text(n.signature_key)) return false;
