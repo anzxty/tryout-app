@@ -16,16 +16,19 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!user) return NextResponse.json({ error: "Silakan masuk dulu" }, { status: 401 });
 
   // Row level security: only the owner's order comes back.
-  const { data: order } = await supabase.from("orders").select("id, status, item, provider").eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("id, status, item, provider, provider_status").eq("id", id).maybeSingle();
   if (!order) return NextResponse.json({ error: "Pesanan tidak ditemukan" }, { status: 404 });
 
   let status: string = order.status;
-  if (order.provider === "midtrans" && (status === "pending" || status === "expired")) {
+  let started = false;
+  if (order.provider === "midtrans" && status !== "paid") {
     try {
-      status = (await settleFromMidtrans(id)) ?? status;
+      const settled = await settleFromMidtrans(id);
+      started = settled === "pending"; // Midtrans only knows the order once a method was picked
+      if (settled && settled !== "pending") status = settled;
     } catch (e) {
       console.error("Midtrans status check failed", e);
     }
   }
-  return NextResponse.json({ status, item: order.item });
+  return NextResponse.json({ status, item: order.item, started, closed: status !== "paid" && order.provider_status === "closed" });
 }

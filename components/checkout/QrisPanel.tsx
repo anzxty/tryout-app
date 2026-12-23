@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Copy, Download, ExternalLink, FlaskConical, Loader2, RefreshCw, ScanLine, Smartphone, Wallet } from "lucide-react";
 import { formatRupiah } from "@/data/plans";
 import { formatClock } from "@/lib/format";
-import type { PaymentStart } from "@/app/api/payments/route";
+import type { OpenPayment, PaymentStart } from "@/app/api/payments/route";
 import { Panel } from "@/components/ui/primitives";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { refreshPlan } from "@/lib/usePlan";
@@ -16,7 +16,10 @@ import { useUser } from "@/lib/supabase/useUser";
 const POLL_MS = 3000;
 
 type Live = PaymentStart & { deadline: number };
-type State = { mode: "loading" } | { mode: "live"; order: Live } | { mode: "error"; message: string };
+type State = { mode: "loading" } | { mode: "live"; order: Live } | { mode: "error"; message: string; open?: OpenPayment };
+
+const openHref = (o: OpenPayment) => (o.item === "plan" ? `/checkout/${o.plan}` : "/checkout/soal-tambahan");
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 
 /**
  * Payment through Midtrans, waiting until the server confirms it. Default: Midtrans' payment page, opened on
@@ -41,28 +44,38 @@ export function QrisPanel({
   const [state, setState] = useState<State>({ mode: "loading" });
   const [now, setNow] = useState(() => Date.now());
   const [copied, setCopied] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [changeError, setChangeError] = useState<string | null>(null);
   const done = useRef(false);
 
-  const start = useCallback(async () => {
-    setState({ mode: "loading" });
+  /** change: cancel the running payment for a new one (another method). Refused → the running one stays on screen. */
+  const start = useCallback(async (change = false) => {
+    setChangeError(null);
+    if (change) setChanging(true);
+    else setState({ mode: "loading" });
     try {
       const res = await fetch("/api/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item, plan }),
+        body: JSON.stringify({ item, plan, change }),
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
         const p = body as PaymentStart;
         setState({ mode: "live", order: { ...p, deadline: new Date(p.expiresAt).getTime() } });
+      } else if (change) {
+        setChangeError(res.status === 409 ? "Pembayaran ini tidak bisa dibatalkan sekarang. Selesaikan dulu, atau tunggu sampai waktunya habis." : body.error ?? "Metode gagal diganti. Coba lagi.");
       } else if (res.status === 503) {
         setState({ mode: "error", message: "Pembayaran belum tersedia. Silakan coba lagi nanti." });
       } else {
-        setState({ mode: "error", message: body.error ?? "Kode pembayaran gagal dibuat. Coba lagi." });
+        setState({ mode: "error", message: body.error ?? "Kode pembayaran gagal dibuat. Coba lagi.", open: body.open });
       }
     } catch {
-      setState({ mode: "error", message: "Tidak bisa terhubung. Periksa koneksi internet lalu coba lagi." });
+      const message = "Tidak bisa terhubung. Periksa koneksi internet lalu coba lagi.";
+      if (change) setChangeError(message);
+      else setState({ mode: "error", message });
     }
+    setChanging(false);
     setNow(Date.now());
   }, [item, plan]);
 
@@ -83,12 +96,21 @@ export function QrisPanel({
     try {
       const res = await fetch(`/api/payments/${liveId}`, { cache: "no-store" });
       if (!res.ok) return;
-      const { status } = (await res.json()) as { status: string };
+      const { status, started, closed } = (await res.json()) as { status: string; started: boolean; closed: boolean };
       if (status === "paid" && !done.current) {
         done.current = true;
         // The plan the header and success page show was read before paying: read it again first.
         if (userId) await refreshPlan(userId).catch(() => undefined);
         router.push(successHref(liveId));
+      } else if (closed) {
+        // Only if it is still on screen: "change" replaces it with the new one.
+        setState((s) =>
+          s.mode === "live" && s.order.orderId === liveId
+            ? { mode: "error", message: "Pembayaran ini sudah ditutup karena pembayaran baru dibuka di tab atau perangkat lain." }
+            : s,
+        );
+      } else if (started) {
+        setState((s) => (s.mode === "live" && s.order.orderId === liveId && !s.order.started ? { mode: "live", order: { ...s.order, started } } : s));
       } else if (status === "failed") {
         setState({ mode: "error", message: "Pembayaran ditolak. Silakan buat kode baru dan coba lagi." });
       }
@@ -119,9 +141,15 @@ export function QrisPanel({
   if (state.mode === "error") {
     return (
       <Panel className="flex min-h-96 flex-col items-center justify-center gap-4 p-8 text-center">
-        <p role="alert" className="max-w-sm text-sm text-red-600">{state.message}</p>
+        <p role="alert" className="max-w-sm text-sm text-red-600">
+          {state.message}
+          {state.open?.expiresAt && ` (sampai pukul ${clock(state.open.expiresAt)})`}
+        </p>
         <div className="flex gap-3">
           <Link href="/dashboard" className={buttonClass("outline", "sm")}>Kembali</Link>
+          {state.open && (
+            <Link href={openHref(state.open)} className={buttonClass("green", "sm")}>Lanjutkan pembayaran</Link>
+          )}
           <Button variant="dark" size="sm" onClick={() => void start()}>
             <RefreshCw className="h-3.5 w-3.5" /> Coba lagi
           </Button>
@@ -227,6 +255,16 @@ export function QrisPanel({
           <Button variant="outline" size="sm" onClick={() => void downloadQr()} disabled={expired}>
             <Download className="h-3.5 w-3.5" /> Unduh kode QR
           </Button>
+        </div>
+      )}
+
+      {payUrl && live.started && !expired && (
+        <div className="mt-5 flex flex-col items-center gap-2 text-center text-xs text-muted">
+          <p>Metode pembayaran sudah dipilih. Lanjutkan di HP, atau ganti metode. Pembayaran lama akan dibatalkan, jadi jangan ganti kalau kamu sudah membayar.</p>
+          <Button variant="outline" size="sm" onClick={() => void start(true)} disabled={changing}>
+            <RefreshCw className={`h-3.5 w-3.5 ${changing ? "animate-spin" : ""}`} /> Ganti metode pembayaran
+          </Button>
+          {changeError && <p role="alert" className="text-red-600">{changeError}</p>}
         </div>
       )}
 

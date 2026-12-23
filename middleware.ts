@@ -8,7 +8,7 @@ import {
   isSupabaseConfigured,
   safeNext,
 } from "@/lib/supabase/config";
-import { isSessionEnded, sessionEndedUrl } from "@/lib/session";
+import { SESSION_ENDED_REASON, isSessionEnded, sessionEndedUrl } from "@/lib/session";
 import { SITE_GATE_COOKIE, SITE_GATE_PATH, gateToken, isGatedHost } from "@/lib/site-gate";
 
 export async function middleware(request: NextRequest) {
@@ -68,6 +68,16 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!user && isProtected) return toLogin();
+
+  // Sent here because a newer login took over, while this device's login is still stored: clear it,
+  // or the redirect below would send it straight back. The database decides, not the link.
+  if (user && isAuthPage && request.nextUrl.searchParams.get("alasan") === SESSION_ENDED_REASON) {
+    const { error: ended } = await supabase.rpc("require_active_session");
+    if (isSessionEnded(ended)) {
+      await supabase.auth.signOut({ scope: "local" });
+      return response;
+    }
+  }
 
   if (user && isAuthPage) {
     // Already signed in: go where the link was headed (e.g. "Daftar dan coba tryout gratis" → /tryout).

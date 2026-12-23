@@ -19,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import { SUBTEST_NAMES } from "@/lib/scoring";
+import { leaveIfSessionEnded } from "@/lib/session";
 import { getPracticeAnswer, getPracticeQuestions, PracticeLockedError } from "@/lib/practice-api";
 import {
   bestLabel,
@@ -68,7 +69,7 @@ function PracticeSession({ subtes }: { subtes: Subtes }) {
         setPool(qs);
         setState("ready");
       })
-      .catch((e) => active && setState(e instanceof PracticeLockedError ? "locked" : "error"));
+      .catch((e) => active && !leaveIfSessionEnded(e) && setState(e instanceof PracticeLockedError ? "locked" : "error"));
     return () => {
       active = false;
     };
@@ -277,8 +278,8 @@ function PracticeScreen({
     try {
       const a = await getPracticeAnswer(q.id);
       setItems((prev) => ({ ...prev, [q.id]: { ...prev[q.id], answer: a } }));
-    } catch {
-      setError("Jawaban gagal dimuat. Periksa koneksi internet lalu coba lagi.");
+    } catch (e) {
+      if (!leaveIfSessionEnded(e)) setError("Jawaban gagal dimuat. Periksa koneksi internet lalu coba lagi.");
     } finally {
       setLoading(false);
     }

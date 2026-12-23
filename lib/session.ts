@@ -25,6 +25,13 @@ export async function endOtherSessions(client: SupabaseClient): Promise<void> {
   }
 }
 
+/** If the error means this device's session was ended, leaves for the sign-in page and returns true. */
+export function leaveIfSessionEnded(e: unknown): boolean {
+  if (!isSessionEnded(e)) return false;
+  window.location.assign(sessionEndedUrl(window.location.pathname));
+  return true;
+}
+
 /** Whether an error means this device's session was ended (by a login elsewhere). */
 export function isSessionEnded(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;

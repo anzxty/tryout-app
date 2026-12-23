@@ -12,14 +12,7 @@ import { finishAttempt, getFinishedAttempt, getOpenAttempt, saveProgress, startA
 import { FREE_TRYOUT_ID, isFreeAttemptUsed, tryState } from "@/lib/free-try";
 import type { PlanId } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
-import { isSessionEnded, sessionEndedUrl } from "@/lib/session";
-
-/** This account logged in on another device: leave for the sign-in page (answers saved so far stay). */
-function leaveIfSessionEnded(e: unknown): boolean {
-  if (!isSessionEnded(e)) return false;
-  window.location.assign(sessionEndedUrl(window.location.pathname));
-  return true;
-}
+import { leaveIfSessionEnded } from "@/lib/session";
 import { formatClock } from "@/lib/format";
 import type { ExamConfig, ExamQuestion, InProgressAttempt, OptionLabel } from "@/lib/types";
 import { Logo } from "@/components/layout/Logo";

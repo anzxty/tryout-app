@@ -8,7 +8,7 @@ import { latihan, tryouts } from "@/data/catalog";
 import { getPlan } from "@/data/plans";
 import { getFinishedAttempt, getHistory, getLatestResult, getOpenAttempt } from "@/lib/attempts";
 import { FREE_TRYOUT_ID, tryState } from "@/lib/free-try";
-import { usePlan } from "@/lib/usePlan";
+import { refreshPlan, usePlan } from "@/lib/usePlan";
 import { canAccess } from "@/lib/plan";
 import { isBestAnswer, SUBTESTS, SUBTEST_NAMES } from "@/lib/scoring";
 import { getAttemptReview, getExtraTryouts, getPublishedTryoutIds, tryoutHref, type ExtraTryout } from "@/lib/tryouts";
@@ -51,6 +51,24 @@ export function Dashboard() {
   const [published, setPublished] = useState<string[]>(["skd-1"]);
   const [extras, setExtras] = useState<ExtraTryout[]>([]);
   const [pendingExtras, setPendingExtras] = useState(0);
+  const [recovered, setRecovered] = useState(0);
+
+  // A payment whose confirmation got lost (checkout closed too early) unlocks here.
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    fetch("/api/payments/sync", { method: "POST" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ paid: number }>) : { paid: 0 }))
+      .then(async ({ paid }) => {
+        if (!paid) return;
+        await refreshPlan(userId);
+        if (active) setRecovered(paid);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -78,7 +96,7 @@ export function Dashboard() {
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, recovered]);
 
   const maxScore = last?.maxTotal ?? EXAM_FORMAT.questionsPerTryout * EXAM_FORMAT.correctPoints;
   const best = history.length ? Math.max(...history.map((h) => h.total)) : 0;

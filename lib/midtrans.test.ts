@@ -129,3 +129,13 @@ describe("keyKind", () => {
     expect(keyKind("xyz123")).toBe("other format");
   });
 });
+
+describe("buyerName", () => {
+  it("keeps real names and drops what Midtrans' firewall refuses", async () => {
+    const { buyerName } = await import("./midtrans");
+    expect(buyerName("José O'Neil-Śmith, S.H.")).toBe("José O'Neil-Śmith, S.H.");
+    expect(buyerName("<script>alert(1)</script> 🚀")).toBe("script alert 1 script");
+    expect(buyerName("n".repeat(300))).toHaveLength(50);
+    expect(buyerName({ a: 1 })).toBe("");
+  });
+});

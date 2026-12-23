@@ -92,14 +92,25 @@ export class MidtransError extends Error {
   }
 }
 
+/**
+ * A name Midtrans accepts: letters, digits and simple punctuation, at most 50 characters. Its firewall
+ * refuses the whole request when a name contains something like "<script>".
+ */
+export function buyerName(name: unknown): string {
+  if (typeof name !== "string") return "";
+  const clean = name.replace(/[^\p{L}\p{M}\p{N} .,'’-]+/gu, " ").replace(/\s+/g, " ").trim();
+  return Array.from(clean).slice(0, 50).join("").trim();
+}
+
 /** Request body for a GoPay or QRIS charge. gross_amount equals the single item's price. */
 export function chargeBody(input: ChargeInput, method: QrMethod) {
+  const name = buyerName(input.name);
   return {
     payment_type: method,
     transaction_details: { order_id: input.orderId, gross_amount: input.amount },
     item_details: [{ id: input.itemId, price: input.amount, quantity: 1, name: input.itemName.slice(0, 50) }],
     customer_details: {
-      ...(input.name ? { first_name: input.name.slice(0, 50) } : {}),
+      ...(name ? { first_name: name } : {}),
       ...(input.email ? { email: input.email } : {}),
     },
     ...(method === "qris" ? { qris: { acquirer: "gopay" } } : { gopay: { enable_callback: false } }),
@@ -169,6 +180,7 @@ async function call<T>(path: string, init?: RequestInit, base = BASE_URL): Promi
       Authorization: `Basic ${Buffer.from(`${SERVER_KEY}:`).toString("base64")}`,
     },
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   const body = (await res.json().catch(() => ({}))) as T & { status_message?: string; error_messages?: string[] };
   if (!res.ok) throw new MidtransError(body.status_message || body.error_messages?.join("; ") || `Midtrans HTTP ${res.status}`, res.status);
@@ -210,6 +222,39 @@ export async function createPayPage(input: ChargeInput, finishUrl: string): Prom
   );
   if (!res.redirect_url) throw new MidtransError("Midtrans tidak mengirim halaman pembayaran");
   return { payUrl: res.redirect_url, expiresAt: new Date(now + PAGE_EXPIRY_MINUTES * 60_000).toISOString() };
+}
+
+/** Whether a stored link is a payment page of the environment (sandbox or production) we run in. */
+export const isPayPageUrl = (url: string | null | undefined): url is string => Boolean(url?.startsWith(`${SNAP_URL}/`));
+
+/** Closes a payment page so it can no longer be paid. False when Midtrans refuses. */
+export async function cancelPayPage(payUrl: string): Promise<boolean> {
+  const token = new URL(payUrl).pathname.split("/").filter(Boolean).pop() ?? "";
+  try {
+    await call(`/snap/v1/transactions/${encodeURIComponent(token)}/cancel`, { method: "POST", body: "{}" }, SNAP_URL);
+    return true;
+  } catch (e) {
+    // 404: Midtrans has no such page (any more). 408: it already expired or was cancelled.
+    if (e instanceof MidtransError && (e.status === 404 || e.status === 408)) return true;
+    console.warn("Midtrans page not cancelled", e instanceof MidtransError ? { status: e.status, message: e.message } : e);
+    return false;
+  }
+}
+
+/** Cancels a payment the buyer started (method picked, not paid). False when Midtrans refuses, for example because it was just paid. */
+export async function cancelTransaction(orderId: string): Promise<boolean> {
+  try {
+    const r = await call<{ status_code?: string }>(`/v2/${encodeURIComponent(orderId)}/cancel`, { method: "POST", body: "{}" });
+    return r.status_code === "200";
+  } catch (e) {
+    const status = e instanceof MidtransError ? e.status : undefined;
+    console.warn("Midtrans payment not cancelled", {
+      order_id: orderId,
+      status,
+      ...(status === 403 ? { hint: "the Server Key has no permission to cancel (Midtrans → Settings → Access Keys)" } : {}),
+    });
+    return false;
+  }
 }
 
 export interface TransactionStatus {
