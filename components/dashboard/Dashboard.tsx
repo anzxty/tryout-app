@@ -268,7 +268,7 @@ export function Dashboard() {
             {extras.map((t) => (
               <CatalogCard
                 key={t.id}
-                item={{ id: t.id, kind: "tryout", title: t.title, subtitle: "Tryout tambahan", minPlan: "lengkap", available: true, href: tryoutHref(t.id), owned: true }}
+                item={{ id: t.id, kind: "tryout", title: t.title, minPlan: "lengkap", available: true, href: tryoutHref(t.id), owned: true }}
                 plan={plan}
               />
             ))}

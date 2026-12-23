@@ -6,7 +6,7 @@ export interface CatalogItem {
   id: string;
   kind: "tryout" | "latihan";
   title: string;
-  subtitle: string;
+  subtitle?: string;
   minPlan: PlanId;
   /** True once the tryout is published in the question bank (the dashboard fills this in from the database). */
   available: boolean;
@@ -23,7 +23,6 @@ export const tryouts: CatalogItem[] = Array.from({ length: 13 }, (_, i) => {
     id: `skd-${no}`,
     kind: "tryout",
     title: `Tryout SKD #${no}`,
-    subtitle: no === 1 ? "TWK · TIU · TKP" : "Variasi soal baru",
     minPlan: no === 1 ? "gratis" : no <= 6 ? "persiapan" : "lengkap",
     available: no === 1,
     href: no === 1 ? "/tryout" : `/tryout/skd-${no}`,

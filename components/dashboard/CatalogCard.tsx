@@ -34,7 +34,7 @@ export function CatalogCard({ item, plan, used = false }: { item: CatalogItem; p
         ) : null}
       </div>
       <div className={clsx("mt-4 font-semibold", !open && "text-ink/60")}>{item.title}</div>
-      <div className="mt-0.5 text-xs text-muted">{item.subtitle}</div>
+      {item.subtitle && <div className="mt-0.5 text-xs text-muted">{item.subtitle}</div>}
       {isTryout && (
         <div className="mt-3 flex gap-3 text-[11px] text-muted">
           <span className="flex items-center gap-1"><BookOpen className="h-3.5 w-3.5" /> {EXAM_FORMAT.questionsPerTryout} soal</span>
