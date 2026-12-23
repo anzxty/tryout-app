@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 /**
  * Midtrans HTTP notification (set as "Payment Notification URL" in the Midtrans dashboard).
  * The signature proves it came from Midtrans; the order is then settled from Midtrans' status API.
- * Answers 200 when handled (Midtrans stops retrying), 500 on a temporary failure (it retries).
+ * Answers 200 when handled (Midtrans stops retrying), 503 on a temporary failure (it retries four times; a 500 only once).
  */
 export async function POST(request: NextRequest) {
   const n = (await request.json().catch(() => null)) as Record<string, string> | null;
@@ -50,6 +50,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ignored: true });
     }
     console.error("Midtrans notification failed", e);
-    return NextResponse.json({ error: "temporary failure" }, { status: 500 });
+    return NextResponse.json({ error: "temporary failure" }, { status: 503 });
   }
 }
