@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { PAYMENT_METHOD, getTransactionStatus, toOrderStatus, type OrderStatus, type TransactionStatus } from "@/lib/midtrans";
+import { sendReceipt } from "@/lib/receipt-email";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -15,7 +17,10 @@ export async function settle(orderId: string, tx: TransactionStatus | null): Pro
   if (status === "pending") return "pending";
   // On Midtrans' page the buyer can try another method after a refusal, so the order must stay open.
   if (status === "failed" && PAYMENT_METHOD === "snap") return "pending";
-  const { data, error } = await createAdminClient().rpc("fulfil_order", {
+  const db = createAdminClient();
+  // Read first: only the change from unpaid to paid sends the receipt, not every later confirmation.
+  const { data: before } = status === "paid" ? await db.from("orders").select("status").eq("id", orderId).maybeSingle() : { data: null };
+  const { data, error } = await db.rpc("fulfil_order", {
     p_order: orderId,
     p_ref: tx.transaction_id ?? null,
     p_status: status,
@@ -27,6 +32,8 @@ export async function settle(orderId: string, tx: TransactionStatus | null): Pro
   if (status === "paid" && data !== "paid") {
     console.error("Midtrans payment does not cover the order", { order_id: orderId, gross_amount: tx.gross_amount });
   }
+  // After the answer went out, so the buyer never waits for the email.
+  if (data === "paid" && before && before.status !== "paid") after(() => sendReceipt(orderId));
   return data as OrderStatus;
 }
 

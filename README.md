@@ -27,6 +27,7 @@ Vercel men-deploy `main` otomatis. Kode tidak menyimpan domain kecuali `SITE_URL
 
 - **Domain:** Resend → Domains → tambahkan `tryoutapp.id` (region Tokyo). Salin record MX, SPF (TXT) dan DKIM (TXT) yang ditampilkan Resend ke DNS Hostinger, plus DMARC TXT `_dmarc` = `v=DMARC1; p=none;`. Tunggu status *Verified*.
 - **Email konfirmasi dan reset:** Supabase → Authentication → SMTP Settings: host `smtp.resend.com`, port `465`, username `resend`, password = API key Resend, pengirim `noreply@tryoutapp.id`, nama `TryoutApp`. Lalu naikkan batas email di Authentication → Rate Limits.
+- **Email pembayaran diterima:** buat API key kedua di Resend → API Keys (izin **Sending access**, domain `tryoutapp.id`) dan isi ke `RESEND_API_KEY` di Vercel (Production), lalu Redeploy. Dikirim sekali saat pesanan menjadi lunas (`lib/receipt-email.ts`); gagal kirim tidak memengaruhi pembelian dan tercatat di log sebagai `Receipt email not sent`.
 - **support@tryoutapp.id:** Resend hanya mengirim. Untuk menerima, teruskan `support@` ke inbox pribadi (Hostinger Email Forwarders atau ImprovMX; MX-nya di `@`, tidak bentrok dengan MX Resend di `send`). Untuk membalas sebagai `support@`, tambahkan di Gmail → Settings → Accounts → "Send mail as" dengan SMTP Resend yang sama.
 
 ### Kata sandi akses (sebelum rilis)
@@ -44,7 +45,7 @@ Checkout memakai **halaman pembayaran Midtrans (Snap)**. Di komputer, halaman me
 2. Settings → Configuration → Payment Notification URL: `https://tryoutapp.id/api/midtrans/notification` (rute ini dilewatkan dari kata sandi akses).
 3. Beli paket atau soal tambahan, pindai kode QR dengan kamera HP, pilih bank di halaman Midtrans, lalu bayar nomor VA-nya di [simulator Midtrans](https://simulator.sandbox.midtrans.com). Halaman checkout lanjut sendiri ke halaman sukses.
 
-**Go-live:** setelah akun merchant disetujui, buat Server Key produksi (Settings → Access Keys → Generate server key; izin **Snap Checkout: Write** dan **Core API: Write**, lainnya None) dan isi ke `MIDTRANS_SERVER_KEY`. Isi `MIDTRANS_SIGNATURE_KEY` dengan **Signature Secret Key** dari halaman yang sama: sejak 28 Okt 2026 Midtrans menandatangani notifikasi dengan kunci itu, bukan Server Key. Set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
+**Go-live:** setelah akun merchant disetujui, buat Server Key produksi (Settings → Access Keys → Generate server key; izin **Snap Checkout: Write** dan **Core API: Write**, dan di Capability **Cancel transaction: Write**, lainnya None) dan isi ke `MIDTRANS_SERVER_KEY`. Isi `MIDTRANS_SIGNATURE_KEY` dengan **Signature Secret Key** dari halaman yang sama: sejak 28 Okt 2026 Midtrans menandatangani notifikasi dengan kunci itu, bukan Server Key. Set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
 
 ## Menjalankan
 
