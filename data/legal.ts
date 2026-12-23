@@ -87,7 +87,7 @@ export const LEGAL_DOCS: Record<LegalDocId, { title: string; sections: LegalSect
             ul: [
               "Harga tercantum dalam Rupiah di halaman paket dan pembayaran. Paket dan tryout tambahan dibayar **sekali**, bukan langganan.",
               "Upgrade dari Persiapan ke Lengkap cukup membayar selisih harganya.",
-              "Pembayaran dilakukan melalui GoPay atau QRIS. Kami tidak menerima atau menyimpan data kartu, rekening, atau PIN kamu.",
+              "Pembayaran dilakukan melalui GoPay, QRIS, atau transfer bank yang diproses Midtrans. Kami tidak menerima atau menyimpan data kartu, rekening, atau PIN kamu.",
               "Akses aktif otomatis setelah pembayaran berhasil.",
             ],
           },

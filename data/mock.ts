@@ -48,6 +48,6 @@ export const faqs = [
   },
   {
     q: "Apakah pembayarannya berlangganan?",
-    a: "Tidak. Paket berbayar cukup dibayar sekali lewat QRIS, dan aksesnya berlaku sampai SKD 2026. Saat ini pembayaran masih dalam mode demo.",
+    a: "Tidak. Paket berbayar cukup dibayar sekali lewat GoPay atau transfer bank, dan aksesnya berlaku sampai SKD 2026.",
   },
 ];

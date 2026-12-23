@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
- * Midtrans Core API: GoPay (QR + app link) or QRIS. Server code only: it reads MIDTRANS_SERVER_KEY.
+ * Midtrans payments: its hosted payment page (Snap, the default) or our own QR (Core API: GoPay or QRIS).
+ * Server code only: it reads MIDTRANS_SERVER_KEY.
  * Sandbox until MIDTRANS_IS_PRODUCTION=true (then also use the production Server Key).
  */
 
@@ -29,7 +30,7 @@ export function midtransSetup() {
   return {
     mode: MIDTRANS_IS_PRODUCTION ? "production" : "sandbox",
     method: PAYMENT_METHOD,
-    api: BASE_URL,
+    api: PAYMENT_METHOD === "snap" ? SNAP_URL : BASE_URL,
     serverKey: keyKind(SERVER_KEY),
     signatureKey: isSignatureKeySet() ? "set" : "not set (uses server key)",
     trimmed: ["MIDTRANS_SERVER_KEY", "MIDTRANS_SIGNATURE_KEY", "MIDTRANS_IS_PRODUCTION"].filter((n) => raw(n) !== raw(n).trim()),
@@ -37,14 +38,26 @@ export function midtransSetup() {
 }
 export const MIDTRANS_IS_PRODUCTION = (process.env.MIDTRANS_IS_PRODUCTION ?? "").trim().toLowerCase() === "true";
 const BASE_URL = MIDTRANS_IS_PRODUCTION ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+const SNAP_URL = MIDTRANS_IS_PRODUCTION ? "https://app.midtrans.com" : "https://app.sandbox.midtrans.com";
 
-export type PaymentMethod = "gopay" | "qris";
+/** Our own QR through Core API. */
+export type QrMethod = "gopay" | "qris";
+export type PaymentMethod = "snap" | QrMethod;
+
 /**
- * QRIS needs its own activation at Midtrans (GoPay Dynamic QRIS). Until it is active, GoPay is used:
- * the same per-order QR, but payable only in the GoPay / Gojek app. MIDTRANS_PAYMENT_METHOD=qris switches.
+ * snap (default): Midtrans' payment page. On a computer we show a QR that opens it on the phone, where
+ * GoPay works through the app link; bank transfer works on any device.
+ * gopay / qris: our own QR. In production both need Core API activated at Midtrans, and the QR needs
+ * GoPay Dynamic QRIS active.
  */
-export const PAYMENT_METHOD: PaymentMethod =
-  (process.env.MIDTRANS_PAYMENT_METHOD ?? "").trim().toLowerCase() === "qris" ? "qris" : "gopay";
+export function paymentMethod(value: string | undefined): PaymentMethod {
+  const v = (value ?? "").trim().toLowerCase();
+  return v === "gopay" || v === "qris" ? v : "snap";
+}
+export const PAYMENT_METHOD = paymentMethod(process.env.MIDTRANS_PAYMENT_METHOD);
+
+/** Minutes Midtrans' payment page stays payable: long enough for a bank transfer. */
+export const PAGE_EXPIRY_MINUTES = 60;
 
 /** Minutes a QR code stays payable. */
 export const QR_EXPIRY_MINUTES = 15;
@@ -80,7 +93,7 @@ export class MidtransError extends Error {
 }
 
 /** Request body for a GoPay or QRIS charge. gross_amount equals the single item's price. */
-export function chargeBody(input: ChargeInput, method: PaymentMethod = PAYMENT_METHOD) {
+export function chargeBody(input: ChargeInput, method: QrMethod) {
   return {
     payment_type: method,
     transaction_details: { order_id: input.orderId, gross_amount: input.amount },
@@ -146,9 +159,9 @@ export function verifySignature(
   return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(path: string, init?: RequestInit, base = BASE_URL): Promise<T> {
   if (!SERVER_KEY) throw new MidtransError("Midtrans belum dikonfigurasi", 503);
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${base}${path}`, {
     ...init,
     headers: {
       Accept: "application/json",
@@ -157,13 +170,46 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     },
     cache: "no-store",
   });
-  const body = (await res.json().catch(() => ({}))) as T & { status_message?: string };
-  if (!res.ok) throw new MidtransError(body.status_message || `Midtrans HTTP ${res.status}`, res.status);
+  const body = (await res.json().catch(() => ({}))) as T & { status_message?: string; error_messages?: string[] };
+  if (!res.ok) throw new MidtransError(body.status_message || body.error_messages?.join("; ") || `Midtrans HTTP ${res.status}`, res.status);
   return body;
 }
 
-export async function createCharge(input: ChargeInput): Promise<Charge> {
-  return parseCharge(await call<ChargeResponse>("/v2/charge", { method: "POST", body: JSON.stringify(chargeBody(input)) }));
+export async function createCharge(input: ChargeInput, method: QrMethod): Promise<Charge> {
+  return parseCharge(await call<ChargeResponse>("/v2/charge", { method: "POST", body: JSON.stringify(chargeBody(input, method)) }));
+}
+
+/** Midtrans wants WIB (GMT+7) as "YYYY-MM-DD HH:MM:SS +0700". */
+const wib = (ms: number) => `${new Date(ms + 7 * 3_600_000).toISOString().slice(0, 19).replace("T", " ")} +0700`;
+
+/**
+ * Request body for a payment page. No enabled_payments: the page shows the methods switched on in
+ * Midtrans → Settings → Snap Checkout. finishUrl is where the buyer lands afterwards.
+ */
+export function payPageBody(input: ChargeInput, finishUrl: string, now = Date.now()) {
+  const { transaction_details, item_details, customer_details } = chargeBody(input, "gopay");
+  return {
+    transaction_details,
+    item_details,
+    customer_details,
+    gopay: { enable_callback: true, callback_url: finishUrl },
+    callbacks: { finish: finishUrl },
+    // start_time: without it the time only starts once a method is chosen, later than our countdown.
+    expiry: { start_time: wib(now), duration: PAGE_EXPIRY_MINUTES, unit: "minute" },
+    page_expiry: { duration: PAGE_EXPIRY_MINUTES, unit: "minute" },
+  };
+}
+
+/** Creates Midtrans' payment page for an order. Midtrans has no transaction yet: that starts when the buyer picks a method. */
+export async function createPayPage(input: ChargeInput, finishUrl: string): Promise<{ payUrl: string; expiresAt: string }> {
+  const now = Date.now();
+  const res = await call<{ redirect_url?: string }>(
+    "/snap/v1/transactions",
+    { method: "POST", body: JSON.stringify(payPageBody(input, finishUrl, now)) },
+    SNAP_URL,
+  );
+  if (!res.redirect_url) throw new MidtransError("Midtrans tidak mengirim halaman pembayaran");
+  return { payUrl: res.redirect_url, expiresAt: new Date(now + PAGE_EXPIRY_MINUTES * 60_000).toISOString() };
 }
 
 export interface TransactionStatus {
@@ -176,6 +222,12 @@ export interface TransactionStatus {
 
 /** The transaction's current status straight from Midtrans (null when Midtrans doesn't know the order). */
 export async function getTransactionStatus(orderId: string): Promise<TransactionStatus | null> {
-  const s = await call<TransactionStatus>(`/v2/${encodeURIComponent(orderId)}/status`);
-  return s.status_code === "404" ? null : s;
+  try {
+    const s = await call<TransactionStatus>(`/v2/${encodeURIComponent(orderId)}/status`);
+    return s.status_code === "404" ? null : s;
+  } catch (e) {
+    // Normal for a payment page nobody has chosen a method on yet.
+    if (e instanceof MidtransError && e.status === 404) return null;
+    throw e;
+  }
 }

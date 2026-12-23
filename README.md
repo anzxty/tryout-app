@@ -33,18 +33,18 @@ Vercel men-deploy `main` otomatis. Kode tidak menyimpan domain kecuali `SITE_URL
 
 Selama situs belum siap, setiap halaman di **tryoutapp.id** meminta satu kata sandi bersama di `/akses`. Alamat `tryout-app-roan.vercel.app` (dan preview/localhost) tetap terbuka tanpa kata sandi. Gerbang aktif bila env `SITE_PASSWORD` diisi (Vercel → Settings → Environment Variables, scope Production, lalu Redeploy). Kata sandi tidak disimpan di repo. Cookie akses berlaku 30 hari; mengganti kata sandi mengeluarkan semua orang dari gerbang. Saat rilis (dan sebelum review Midtrans), hapus variabel itu dan redeploy.
 
-## Pembayaran GoPay / QRIS (Midtrans)
+## Pembayaran (Midtrans)
 
-Checkout memakai Midtrans Core API: **GoPay** (bawaan; kode QR + tombol buka aplikasi GoPay di HP, hanya bisa dibayar dengan GoPay/Gojek) atau **QRIS** (semua aplikasi QRIS) bila `MIDTRANS_PAYMENT_METHOD=qris`. Pakai QRIS hanya setelah GoPay Dynamic QRIS aktif di Midtrans → Payment Methods; sebelum itu charge QRIS ditolak dengan "Merchant pop id is not found". Halaman menampilkan kode QR dari Midtrans dan menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout menampilkan pesan bahwa pembayaran belum tersedia.
+Checkout memakai **halaman pembayaran Midtrans (Snap)**. Di komputer, halaman menampilkan kode QR yang dipindai dengan kamera HP; HP membuka halaman Midtrans, lalu pembeli membayar lewat aplikasi GoPay atau transfer bank. Metode yang tampil diatur di Midtrans → Settings → Snap Checkout. `MIDTRANS_PAYMENT_METHOD=gopay` atau `qris` mengganti ke kode QR pembayaran di halaman kita sendiri (Core API); di produksi itu butuh aktivasi Core API dan GoPay Dynamic QRIS dari Midtrans. Halaman checkout menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout menampilkan pesan bahwa pembayaran belum tersedia.
 
 **Variabel (server saja, jangan pernah di-commit):** `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_PAYMENT_METHOD` (opsional), `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Isi di `.env.local` dan di Vercel → Settings → Environment Variables, lalu Redeploy.
 
 **Sandbox (uji coba):**
 1. Dashboard Midtrans, pilih lingkungan **Sandbox** → Settings → Access Keys → salin Server Key (`SB-Mid-server-…`).
 2. Settings → Configuration → Payment Notification URL: `https://tryoutapp.id/api/midtrans/notification` (rute ini dilewatkan dari kata sandi akses).
-3. Beli paket atau soal tambahan, klik **Salin URL QR**, buka [simulator QRIS](https://simulator.sandbox.midtrans.com/v2/qris/index), tempel, lalu bayar. Halaman checkout lanjut sendiri ke halaman sukses.
+3. Beli paket atau soal tambahan, klik **Transfer bank di komputer ini**, pilih bank, lalu bayar nomor VA-nya di [simulator Midtrans](https://simulator.sandbox.midtrans.com). Halaman checkout lanjut sendiri ke halaman sukses.
 
-**Go-live:** setelah akun merchant disetujui, buat Server Key produksi (Settings → Access Keys → Generate server key; izin **Core API: Write**, lainnya None) dan isi ke `MIDTRANS_SERVER_KEY`. Isi `MIDTRANS_SIGNATURE_KEY` dengan **Signature Secret Key** dari halaman yang sama: sejak 28 Okt 2026 Midtrans menandatangani notifikasi dengan kunci itu, bukan Server Key. Set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
+**Go-live:** setelah akun merchant disetujui, buat Server Key produksi (Settings → Access Keys → Generate server key; izin **Snap Checkout: Write** dan **Core API: Write**, lainnya None) dan isi ke `MIDTRANS_SERVER_KEY`. Isi `MIDTRANS_SIGNATURE_KEY` dengan **Signature Secret Key** dari halaman yang sama: sejak 28 Okt 2026 Midtrans menandatangani notifikasi dengan kunci itu, bukan Server Key. Set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
 
 ## Menjalankan
 
@@ -61,8 +61,9 @@ Buka http://localhost:3000.
 |---|---|
 | `/` | Landing page, CTA ke tryout gratis |
 | `/dashboard` | Dashboard pengguna: riwayat skor, katalog Tryout SKD #1–#13 & latihan per kategori (terkunci sesuai paket), pilihan paket |
-| `/checkout/[plan]` | Pembayaran GoPay/QRIS lewat Midtrans; paket aktif setelah server mengonfirmasi pembayaran (`fulfil_order`) |
+| `/checkout/[plan]` | Pembayaran lewat Midtrans (GoPay di HP atau transfer bank); paket aktif setelah server mengonfirmasi pembayaran (`fulfil_order`) |
 | `/checkout/sukses` | Konfirmasi paket aktif |
+| `/pembayaran/selesai` | Tujuan setelah halaman Midtrans (publik, karena HP pembeli sering belum masuk): lanjut ke halaman sukses, atau minta kembali ke komputer |
 
 Data akun di Supabase (semua dengan RLS, hanya pemilik yang bisa membaca): `profiles` (nama), `user_plans` + `orders` (paket & pembayaran), `attempts` (tryout yang sedang dikerjakan, hasil, dan riwayat). Tidak ada data akun di localStorage. Migrasi ada di `supabase/migrations/`.
 

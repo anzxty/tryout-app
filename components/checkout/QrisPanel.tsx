@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Copy, Download, ExternalLink, FlaskConical, Loader2, RefreshCw, ScanLine, Smartphone, Wallet } from "lucide-react";
+import { Clock, Copy, CreditCard, Download, ExternalLink, FlaskConical, Loader2, RefreshCw, ScanLine, Smartphone, Wallet } from "lucide-react";
 import { formatRupiah } from "@/data/plans";
 import { formatClock } from "@/lib/format";
 import type { PaymentStart } from "@/app/api/payments/route";
@@ -18,7 +19,9 @@ type Live = PaymentStart & { deadline: number };
 type State = { mode: "loading" } | { mode: "live"; order: Live } | { mode: "error"; message: string };
 
 /**
- * GoPay or QRIS payment: shows Midtrans' QR (and on phones a button that opens GoPay) and waits until the server confirms the payment with Midtrans.
+ * Payment through Midtrans, waiting until the server confirms it. Default: Midtrans' payment page, opened on
+ * the phone by scanning our QR with its camera (or with a button when already on a phone). With
+ * MIDTRANS_PAYMENT_METHOD gopay or qris: Midtrans' own payment QR.
  * The browser never marks an order paid.
  */
 export function QrisPanel({
@@ -131,7 +134,14 @@ export function QrisPanel({
   const remaining = Math.max(0, Math.round((live.deadline - now) / 1000));
   const expired = remaining === 0;
   const gopay = live.method === "gopay";
-  const steps = gopay
+  const { payUrl, qrUrl } = live;
+  const steps = payUrl
+    ? [
+        { icon: ScanLine, text: "Pindai kode dengan kamera HP, atau tekan Lanjut ke pembayaran" },
+        { icon: Wallet, text: "Pilih GoPay atau transfer bank" },
+        { icon: Smartphone, text: "Cek nominal lalu bayar" },
+      ]
+    : gopay
     ? [
         { icon: Smartphone, text: "Buka aplikasi GoPay atau Gojek" },
         { icon: ScanLine, text: "Pindai kode QR, atau tekan Buka GoPay di HP" },
@@ -145,20 +155,21 @@ export function QrisPanel({
 
   /** Midtrans' QR image is downloaded as is; if the browser blocks that, it opens in a new tab. */
   async function downloadQr() {
+    if (!qrUrl) return;
     try {
-      const blob = await (await fetch(live.qrUrl)).blob();
+      const blob = await (await fetch(qrUrl)).blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `tryoutapp-${live.method}-${live.orderId.slice(0, 8)}.png`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch {
-      window.open(live.qrUrl, "_blank", "noopener");
+      window.open(qrUrl, "_blank", "noopener");
     }
   }
 
   async function copyQrUrl() {
-    await navigator.clipboard.writeText(live.qrUrl).catch(() => undefined);
+    await navigator.clipboard.writeText(qrUrl ?? "").catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -167,13 +178,19 @@ export function QrisPanel({
     <Panel className="p-6 sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xl font-semibold">Bayar dengan {gopay ? "GoPay" : "QRIS"}</div>
+          <div className="text-xl font-semibold">{payUrl ? "Bayar lewat HP" : `Bayar dengan ${gopay ? "GoPay" : "QRIS"}`}</div>
           <div className="mt-0.5 truncate text-xs text-muted">No. pesanan {live.orderId.slice(0, 8).toUpperCase()}</div>
         </div>
         <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${expired ? "bg-red-100 text-red-700" : "bg-ink text-white"}`}>
           <Clock className="h-3.5 w-3.5" /> {expired ? "Kedaluwarsa" : formatClock(remaining)}
         </span>
       </div>
+
+      {payUrl && !expired && (
+        <a href={payUrl} className={`${buttonClass("green", "lg")} mt-6 w-full sm:hidden`}>
+          <Wallet className="h-4 w-4" /> Lanjut ke pembayaran
+        </a>
+      )}
 
       {gopay && live.deeplinkUrl && !expired && (
         // A phone can't scan its own screen: open the GoPay app with this order instead.
@@ -184,8 +201,12 @@ export function QrisPanel({
 
       <div className="mx-auto mt-6 max-w-xs rounded-3xl bg-white p-5 shadow-soft">
         <div className="text-[11px] font-semibold text-muted">TryoutApp</div>
-        <div className="relative mt-3">
-          <img src={live.qrUrl} alt={gopay ? "Kode QR pembayaran GoPay" : "Kode QRIS pembayaran"} className={`aspect-square w-full ${expired ? "opacity-20" : ""}`} />
+        <div className={`relative mt-3 ${payUrl && !expired ? "hidden sm:block" : ""}`}>
+          {payUrl ? (
+            <QRCodeSVG value={payUrl} title="Kode QR halaman pembayaran" marginSize={2} className={`h-auto w-full ${expired ? "opacity-20" : ""}`} />
+          ) : (
+            <img src={qrUrl ?? undefined} alt={gopay ? "Kode QR pembayaran GoPay" : "Kode QRIS pembayaran"} className={`aspect-square w-full ${expired ? "opacity-20" : ""}`} />
+          )}
           {expired && (
             <div className="absolute inset-0 flex items-center justify-center">
               <Button variant="dark" size="sm" onClick={() => void start()}>
@@ -197,13 +218,22 @@ export function QrisPanel({
         <div className="mt-4 text-center">
           <div className="text-[11px] text-muted">Total pembayaran</div>
           <div className="font-display text-2xl font-semibold">{formatRupiah(live.amount ?? total)}</div>
+          {payUrl && <div className="mt-2 hidden text-[11px] text-muted sm:block">Pindai dengan kamera HP, bukan dengan pemindai di aplikasi GoPay.</div>}
           {gopay && <div className="mt-2 text-[11px] text-muted">Hanya bisa dibayar dengan aplikasi GoPay atau Gojek.</div>}
         </div>
       </div>
       <div className="mt-4 flex justify-center">
-        <Button variant="outline" size="sm" onClick={() => void downloadQr()} disabled={expired}>
-          <Download className="h-3.5 w-3.5" /> Unduh kode QR
-        </Button>
+        {payUrl ? (
+          !expired && (
+            <a href={payUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "sm", "hidden sm:inline-flex")}>
+              <CreditCard className="h-3.5 w-3.5" /> Transfer bank di komputer ini
+            </a>
+          )
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => void downloadQr()} disabled={expired}>
+            <Download className="h-3.5 w-3.5" /> Unduh kode QR
+          </Button>
+        )}
       </div>
 
       {live.sandbox && (
@@ -211,8 +241,8 @@ export function QrisPanel({
           <div className="flex items-center gap-1.5 font-semibold">
             <FlaskConical className="h-3.5 w-3.5" /> Mode uji (sandbox Midtrans)
           </div>
-          <p className="mt-1">Jangan bayar dengan uang sungguhan. Salin URL QR, lalu bayar di simulator QRIS Midtrans.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <p className="mt-1">Jangan bayar dengan uang sungguhan.{qrUrl ? " Salin URL QR, lalu bayar di simulator QRIS Midtrans." : " Selesaikan di simulator Midtrans."}</p>
+          <div className={qrUrl ? "mt-3 flex flex-wrap gap-2" : "hidden"}>
             <Button variant="outline" size="sm" onClick={() => void copyQrUrl()}>
               <Copy className="h-3.5 w-3.5" /> {copied ? "Tersalin" : "Salin URL QR"}
             </Button>

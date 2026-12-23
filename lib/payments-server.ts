@@ -1,4 +1,4 @@
-import { getTransactionStatus, toOrderStatus, type OrderStatus } from "@/lib/midtrans";
+import { PAYMENT_METHOD, getTransactionStatus, toOrderStatus, type OrderStatus } from "@/lib/midtrans";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -10,6 +10,8 @@ export async function settleFromMidtrans(orderId: string): Promise<OrderStatus |
   if (!tx) return null;
   const status = toOrderStatus(tx.transaction_status, tx.fraud_status);
   if (status === "pending") return "pending";
+  // On Midtrans' page the buyer can try another method after a refusal, so the order must stay open.
+  if (status === "failed" && PAYMENT_METHOD === "snap") return "pending";
   const { data, error } = await createAdminClient().rpc("fulfil_order", {
     p_order: orderId,
     p_ref: tx.transaction_id ?? null,
