@@ -178,7 +178,7 @@ export function QrisPanel({
     <Panel className="p-6 sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xl font-semibold">{payUrl ? "Bayar lewat HP" : `Bayar dengan ${gopay ? "GoPay" : "QRIS"}`}</div>
+          <div className="text-xl font-semibold">{payUrl ? "Bayar lewat GoPay" : `Bayar dengan ${gopay ? "GoPay" : "QRIS"}`}</div>
           <div className="mt-0.5 truncate text-xs text-muted">No. pesanan {live.orderId.slice(0, 8).toUpperCase()}</div>
         </div>
         <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${expired ? "bg-red-100 text-red-700" : "bg-ink text-white"}`}>
