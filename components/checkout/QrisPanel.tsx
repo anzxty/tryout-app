@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Copy, CreditCard, Download, ExternalLink, FlaskConical, Loader2, RefreshCw, ScanLine, Smartphone, Wallet } from "lucide-react";
+import { Clock, Copy, Download, ExternalLink, FlaskConical, Loader2, RefreshCw, ScanLine, Smartphone, Wallet } from "lucide-react";
 import { formatRupiah } from "@/data/plans";
 import { formatClock } from "@/lib/format";
 import type { PaymentStart } from "@/app/api/payments/route";
@@ -222,19 +222,13 @@ export function QrisPanel({
           {gopay && <div className="mt-2 text-[11px] text-muted">Hanya bisa dibayar dengan aplikasi GoPay atau Gojek.</div>}
         </div>
       </div>
-      <div className="mt-4 flex justify-center">
-        {payUrl ? (
-          !expired && (
-            <a href={payUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "sm", "hidden sm:inline-flex")}>
-              <CreditCard className="h-3.5 w-3.5" /> Transfer bank di komputer ini
-            </a>
-          )
-        ) : (
+      {qrUrl && (
+        <div className="mt-4 flex justify-center">
           <Button variant="outline" size="sm" onClick={() => void downloadQr()} disabled={expired}>
             <Download className="h-3.5 w-3.5" /> Unduh kode QR
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       {live.sandbox && (
         <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-xs text-amber-900">

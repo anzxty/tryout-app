@@ -42,7 +42,7 @@ Checkout memakai **halaman pembayaran Midtrans (Snap)**. Di komputer, halaman me
 **Sandbox (uji coba):**
 1. Dashboard Midtrans, pilih lingkungan **Sandbox** → Settings → Access Keys → salin Server Key (`SB-Mid-server-…`).
 2. Settings → Configuration → Payment Notification URL: `https://tryoutapp.id/api/midtrans/notification` (rute ini dilewatkan dari kata sandi akses).
-3. Beli paket atau soal tambahan, klik **Transfer bank di komputer ini**, pilih bank, lalu bayar nomor VA-nya di [simulator Midtrans](https://simulator.sandbox.midtrans.com). Halaman checkout lanjut sendiri ke halaman sukses.
+3. Beli paket atau soal tambahan, pindai kode QR dengan kamera HP, pilih bank di halaman Midtrans, lalu bayar nomor VA-nya di [simulator Midtrans](https://simulator.sandbox.midtrans.com). Halaman checkout lanjut sendiri ke halaman sukses.
 
 **Go-live:** setelah akun merchant disetujui, buat Server Key produksi (Settings → Access Keys → Generate server key; izin **Snap Checkout: Write** dan **Core API: Write**, lainnya None) dan isi ke `MIDTRANS_SERVER_KEY`. Isi `MIDTRANS_SIGNATURE_KEY` dengan **Signature Secret Key** dari halaman yang sama: sejak 28 Okt 2026 Midtrans menandatangani notifikasi dengan kunci itu, bukan Server Key. Set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
 
