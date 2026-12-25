@@ -303,7 +303,8 @@ export function QrisPanel({
         <Link href="/dashboard" className={buttonClass("outline", "lg")}>
           Batalkan
         </Link>
-        <Button variant="green" size="lg" className="sm:flex-1" onClick={() => void check()} disabled={expired}>
+        {/* Not a button to press: the page checks by itself every few seconds. */}
+        <Button variant="waiting" size="lg" className="sm:flex-1" disabled>
           <Loader2 className="h-4 w-4 animate-spin" /> Menunggu pembayaran…
         </Button>
       </div>

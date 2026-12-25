@@ -2,7 +2,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import type { ComponentProps, ReactNode } from "react";
 
-type Variant = "dark" | "green" | "outline" | "outlineGreen" | "ghost" | "light";
+type Variant = "dark" | "green" | "outline" | "outlineGreen" | "ghost" | "light" | "waiting";
 type Size = "sm" | "md" | "lg";
 
 const base =
@@ -15,6 +15,8 @@ const variants: Record<Variant, string> = {
   outlineGreen: "border border-brand-600 bg-white text-brand-700 hover:bg-brand-50",
   ghost: "text-ink hover:bg-surface",
   light: "bg-white text-ink hover:bg-brand-50",
+  /** A status shown in a button's place: always used with disabled, but kept readable. */
+  waiting: "bg-slate-200 text-slate-600 disabled:!opacity-100",
 };
 
 const sizes: Record<Size, string> = {
