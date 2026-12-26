@@ -1,5 +1,6 @@
 /**
- * Google Analytics 4, only after the visitor agrees and only on tryoutapp.id (localhost and previews never count).
+ * Google Analytics 4, on for every visitor until they switch it off in the footer, and only on tryoutapp.id (localhost and
+ * previews never count).
  * Google gets page paths, the events below and purchase amounts: never names, emails, answers or scores.
  * The advertising features stay off.
  */
@@ -7,18 +8,15 @@
 import { SITE_URL } from "@/lib/site";
 import { isGatedHost as isPublicHost } from "@/lib/site-gate";
 
-/** GA4 Measurement ID (Admin → Data streams). Not a secret. Empty: no analytics and no consent banner. */
+/** GA4 Measurement ID (Admin → Data streams). Not a secret. Empty: no analytics. */
 export const GA_ID: string = "G-KZ8L4ZSJJ0";
 
 const CONSENT_KEY = "analytics-consent";
 const PURCHASE_KEY = "analytics-purchase";
 const CHECKOUT_KEY = "analytics-checkout";
-/** Fired by "Pengaturan cookie" to show the consent banner again. */
-export const OPEN_CONSENT_EVENT = "analytics-consent-open";
 /** Pages that are never reported: the site gate, sign-in links and the admin's question bank. */
 const PRIVATE_PATHS = ["/akses", "/auth", "/dashboard/bank-soal"];
 
-export type Consent = "granted" | "denied";
 export interface Purchase {
   orderId: string;
   item: string;
@@ -51,10 +49,8 @@ function write(storage: "localStorage" | "sessionStorage", key: string, value: s
   }
 }
 
-export function getConsent(): Consent | null {
-  const v = read("localStorage", CONSENT_KEY);
-  return v === "granted" || v === "denied" ? v : null;
-}
+/** Everyone is counted unless they switched it off (or pressed "Tolak" on the earlier cookie card). */
+export const isTrackingAllowed = () => isAnalyticsAvailable() && read("localStorage", CONSENT_KEY) !== "denied";
 
 /** The address without anything personal: order numbers, sign-in tokens and the like are dropped, campaign tags stay. */
 export function cleanUrl(href: string): string {
@@ -104,9 +100,9 @@ function load(): void {
   document.head.appendChild(script);
 }
 
-export function setConsent(consent: Consent): void {
-  write("localStorage", CONSENT_KEY, consent);
-  if (consent === "granted") return;
+export function setTrackingAllowed(allowed: boolean): void {
+  write("localStorage", CONSENT_KEY, allowed ? "granted" : "denied");
+  if (allowed) return trackPageView(null);
   win()[`ga-disable-${GA_ID}`] = true;
   write("sessionStorage", PURCHASE_KEY, null);
   // Google's cookies (_ga, _ga_…) sit on the main domain.
@@ -118,16 +114,16 @@ export function setConsent(consent: Consent): void {
   }
 }
 
-/** Sends an event. Does nothing without consent, so callers never need to check. */
+/** Sends an event. Does nothing after an opt-out, so callers never need to check. */
 export function track(event: string, params: Record<string, unknown> = {}): void {
-  if (!isAnalyticsAvailable() || getConsent() !== "granted" || !isReportedPath(window.location.pathname)) return;
+  if (!isTrackingAllowed() || !isReportedPath(window.location.pathname)) return;
   load();
   win().gtag?.("event", event, params);
 }
 
 /** `previous`: the page before this one within the site, if any. */
 export function trackPageView(previous: string | null): void {
-  if (!isAnalyticsAvailable() || getConsent() !== "granted" || !isReportedPath(window.location.pathname)) return;
+  if (!isTrackingAllowed() || !isReportedPath(window.location.pathname)) return;
   load();
   const page = {
     page_location: cleanUrl(window.location.href),
@@ -142,7 +138,7 @@ export function trackPageView(previous: string | null): void {
 /** Once per order, also when the page is reloaded. */
 export function trackCheckout(p: Purchase): void {
   if (read("sessionStorage", CHECKOUT_KEY) === p.orderId) return;
-  if (!isAnalyticsAvailable() || getConsent() !== "granted") return;
+  if (!isTrackingAllowed()) return;
   write("sessionStorage", CHECKOUT_KEY, p.orderId);
   track("begin_checkout", { currency: "IDR", value: p.amount, items: [analyticsItem(p.item, p.plan, p.amount)] });
 }
@@ -152,7 +148,7 @@ export function trackCheckout(p: Purchase): void {
  * that calls this is about to close. Opening the success page by hand reports nothing.
  */
 export function rememberPurchase(p: Purchase): void {
-  if (!isAnalyticsAvailable() || getConsent() !== "granted") return;
+  if (!isTrackingAllowed()) return;
   write("sessionStorage", PURCHASE_KEY, JSON.stringify(p));
 }
 

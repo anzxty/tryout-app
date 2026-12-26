@@ -208,10 +208,10 @@ export const LEGAL_DOCS: Record<LegalDocId, { title: string; sections: LegalSect
         blocks: [
           { p: "**Cookie yang diperlukan** menjaga agar kamu tetap masuk ke akun. Cookie ini selalu aktif." },
           {
-            p: "**Cookie analitik (Google Analytics)** hanya dipakai jika kamu menekan **Setuju**. Dengan cookie ini, Google menerima halaman yang kamu buka, asal kunjungan, jenis perangkat, perkiraan lokasi (kota), tryout yang dimulai atau selesai, serta nominal dan nomor pesanan saat kamu membeli. Kami memakainya untuk memahami penggunaan situs dan memperbaikinya. Data ini dapat diproses Google di server di luar Indonesia.",
+            p: "**Cookie analitik (Google Analytics)** aktif sejak kamu membuka situs, kecuali kamu mematikannya. Dengan cookie ini, Google menerima halaman yang kamu buka, asal kunjungan, jenis perangkat, perkiraan lokasi (kota), tryout yang dimulai atau selesai, serta nominal dan nomor pesanan saat kamu membeli. Kami memakainya untuk memahami penggunaan situs dan memperbaikinya. Data ini dapat diproses Google di server di luar Indonesia.",
           },
           { p: "Kami **tidak** mengirim nama, email, jawaban, atau skormu ke Google, dan tidak memakai cookie iklan." },
-          { p: "Kamu bisa mengubah pilihan kapan saja lewat **Pengaturan Cookie** di bagian bawah halaman utama. Jika kamu menolak, semua fitur tetap bisa dipakai." },
+          { p: "Kamu bisa mematikan cookie analitik kapan saja lewat **Matikan Cookie Analitik** di bagian bawah halaman utama. Setelah dimatikan, pengiriman data dari browser itu berhenti dan cookie analitiknya dihapus. Semua fitur tetap bisa dipakai." },
         ],
       },
       {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { CtaButton } from "@/components/ui/Button";
 import { EXAM_FORMAT } from "@/lib/exam-format";
-import { CookieSettingsLink } from "@/components/layout/Analytics";
+import { AnalyticsSwitch } from "@/components/layout/Analytics";
 import { LegalLink } from "@/components/legal/LegalModal";
 
 export function Footer() {
@@ -34,7 +34,7 @@ export function Footer() {
             © {new Date().getFullYear()} TryoutApp. Semua hak dilindungi. ·{" "}
             <LegalLink doc="syarat" className="!font-normal !text-slate-400 hover:!text-white">Syarat & Ketentuan</LegalLink> ·{" "}
             <LegalLink doc="privasi" className="!font-normal !text-slate-400 hover:!text-white">Kebijakan Privasi</LegalLink>
-            <CookieSettingsLink className="text-slate-400 hover:text-white hover:underline" />
+            <AnalyticsSwitch className="text-slate-400 hover:text-white hover:underline" />
           </p>
           <p>TryoutApp bukan situs resmi BKN. Pendaftaran CASN resmi hanya di sscasn.bkn.go.id.</p>
         </div>
