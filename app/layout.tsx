@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "@/lib/site";
+import { Analytics } from "@/components/layout/Analytics";
 import { DeadlineBanner } from "@/components/layout/DeadlineBanner";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <DeadlineBanner />
         {children}
+        <Analytics />
       </body>
     </html>
   );

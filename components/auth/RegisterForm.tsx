@@ -7,6 +7,7 @@ import { MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, safeNext } from "@/lib/supabase/config";
+import { track } from "@/lib/analytics";
 import { LegalLink } from "@/components/legal/LegalModal";
 import { Field, FormMessage, PasswordChecklist, PasswordField, authErrorMessage, isStrongPassword } from "./fields";
 
@@ -47,6 +48,8 @@ export function RegisterForm() {
 
     // Supabase returns a user with no identities when the email is already registered.
     if (data.user && data.user.identities?.length === 0) return setError("Email ini sudah terdaftar. Silakan masuk.");
+
+    track("sign_up", { method: "email" });
 
     // Email confirmation turned off in Supabase → already signed in.
     if (data.session) {

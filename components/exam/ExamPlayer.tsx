@@ -8,6 +8,7 @@ import { SUBTEST_NAMES } from "@/lib/scoring";
 import { getTryout, TryoutLockedError } from "@/lib/tryouts";
 import { formatRupiah } from "@/data/plans";
 import { EXTRA_TRYOUT_PRICE } from "@/data/catalog";
+import { track } from "@/lib/analytics";
 import { finishAttempt, getFinishedAttempt, getOpenAttempt, saveProgress, startAttempt, type FinishedSummary } from "@/lib/attempts";
 import { FREE_TRYOUT_ID, isFreeAttemptUsed, tryState } from "@/lib/free-try";
 import type { PlanId } from "@/lib/plan";
@@ -65,6 +66,7 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
       setBusy(true);
       try {
         await finishAttempt(a);
+        track("tryout_finish", { tryout_id: tryoutId });
         router.push("/hasil");
       } catch (e) {
         if (leaveIfSessionEnded(e)) return;
@@ -73,7 +75,7 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
         setSaveError("Gagal mengirim jawaban. Periksa koneksi internet, lalu tekan Selesai lagi.");
       }
     },
-    [router],
+    [router, tryoutId],
   );
 
   // Restore an open attempt from the database (any device), or submit it if time ran out while away.
@@ -177,6 +179,7 @@ function ExamSession({ tryoutId, plan }: { tryoutId: string; plan: PlanId }) {
     try {
       const { config } = tryout;
       const a = await startAttempt(config.id, config.title, config.durationMinutes);
+      track("tryout_start", { tryout_id: config.id });
       setNow(Date.now());
       setAttempt(a);
     } catch (e) {

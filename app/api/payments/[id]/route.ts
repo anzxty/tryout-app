@@ -16,7 +16,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!user) return NextResponse.json({ error: "Silakan masuk dulu" }, { status: 401 });
 
   // Row level security: only the owner's order comes back.
-  const { data: order } = await supabase.from("orders").select("id, status, item, provider, provider_status").eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("id, status, item, plan, amount, provider, provider_status").eq("id", id).maybeSingle();
   if (!order) return NextResponse.json({ error: "Pesanan tidak ditemukan" }, { status: 404 });
 
   let status: string = order.status;
@@ -30,5 +30,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       console.error("Midtrans status check failed", e);
     }
   }
-  return NextResponse.json({ status, item: order.item, started, closed: status !== "paid" && order.provider_status === "closed" });
+  return NextResponse.json({ status, item: order.item, plan: order.plan, amount: order.amount, started, closed: status !== "paid" && order.provider_status === "closed" });
 }

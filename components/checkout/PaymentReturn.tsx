@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { MonitorSmartphone } from "lucide-react";
+import { rememberPurchase } from "@/lib/analytics";
 import { Panel } from "@/components/ui/primitives";
 import { buttonClass } from "@/components/ui/Button";
 
@@ -24,9 +25,10 @@ export function PaymentReturn({ orderId }: { orderId: string | null }) {
         const res = await fetch(`/api/payments/${encodeURIComponent(orderId)}`, { cache: "no-store" });
         if (res.status === 401 || res.status === 404) return; // Not the buyer's signed-in device.
         if (res.ok) {
-          const { status, item } = (await res.json()) as { status: string; item: string };
+          const { status, item, plan, amount } = (await res.json()) as { status: string; item: string; plan: string | null; amount: number };
           if (!active) return;
           if (status === "paid") {
+            rememberPurchase({ orderId, item, plan, amount });
             // Full load: the plan shown in the header must be read again.
             window.location.replace(`/checkout/sukses?order=${orderId}${item === "tryout_tambahan" ? "&item=soal-tambahan" : ""}`);
             return;

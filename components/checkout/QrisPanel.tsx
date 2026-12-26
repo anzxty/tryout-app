@@ -6,6 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Copy, Download, ExternalLink, FlaskConical, Loader2, RefreshCw, ScanLine, Smartphone, Wallet } from "lucide-react";
 import { formatRupiah } from "@/data/plans";
+import { rememberPurchase, trackCheckout } from "@/lib/analytics";
 import { formatClock } from "@/lib/format";
 import type { OpenPayment, PaymentStart } from "@/app/api/payments/route";
 import { Panel } from "@/components/ui/primitives";
@@ -63,6 +64,7 @@ export function QrisPanel({
       if (res.ok) {
         const p = body as PaymentStart;
         setState({ mode: "live", order: { ...p, deadline: new Date(p.expiresAt).getTime() } });
+        trackCheckout({ orderId: p.orderId, item, plan, amount: p.amount });
       } else if (change) {
         setChangeError(res.status === 409 ? "Pembayaran ini tidak bisa dibatalkan sekarang. Selesaikan dulu, atau tunggu sampai waktunya habis." : body.error ?? "Metode gagal diganti. Coba lagi.");
       } else if (res.status === 503) {
@@ -96,9 +98,10 @@ export function QrisPanel({
     try {
       const res = await fetch(`/api/payments/${liveId}`, { cache: "no-store" });
       if (!res.ok) return;
-      const { status, started, closed } = (await res.json()) as { status: string; started: boolean; closed: boolean };
+      const { status, started, closed, amount } = (await res.json()) as { status: string; started: boolean; closed: boolean; amount: number };
       if (status === "paid" && !done.current) {
         done.current = true;
+        rememberPurchase({ orderId: liveId, item, plan, amount });
         // The plan the header and success page show was read before paying: read it again first.
         if (userId) await refreshPlan(userId).catch(() => undefined);
         router.push(successHref(liveId));
@@ -117,7 +120,7 @@ export function QrisPanel({
     } catch {
       // Offline for a moment: the next poll tries again.
     }
-  }, [liveId, router, successHref, userId]);
+  }, [liveId, item, plan, router, successHref, userId]);
 
   useEffect(() => {
     if (!liveId) return;
