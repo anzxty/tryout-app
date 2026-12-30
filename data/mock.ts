@@ -36,7 +36,7 @@ export const faqs = [
   },
   {
     q: "Bagaimana sistem penilaiannya?",
-    a: "Mengikuti ketentuan SKD 2026: TWK dan TIU bernilai 5 untuk jawaban benar dan 0 untuk salah/kosong. TKP bernilai 1â€“5 untuk setiap pilihan, dan 0 jika tidak dijawab.",
+    a: "Mengikuti ketentuan SKD 2026: TWK dan TIU bernilai 5 untuk jawaban benar dan 0 untuk salah/kosong. TKP bernilai 1–5 untuk setiap pilihan, dan 0 jika tidak dijawab.",
   },
   {
     q: "Apakah bisa dikerjakan lewat HP?",

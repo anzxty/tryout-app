@@ -33,7 +33,8 @@ export function AccordionItem({
           <Plus className="h-4 w-4" />
         </span>
       </button>
-      {open && <div className="px-5 pb-5 text-sm leading-relaxed text-muted sm:px-6">{children}</div>}
+      {/* Always in the page, so search engines can read closed answers too. */}
+      <div hidden={!open} className="px-5 pb-5 text-sm leading-relaxed text-muted sm:px-6">{children}</div>
     </div>
   );
 }

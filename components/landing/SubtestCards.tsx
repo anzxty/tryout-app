@@ -1,5 +1,7 @@
-import { BookMarked, Brain, HeartHandshake } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BookMarked, Brain, HeartHandshake } from "lucide-react";
 import { subtestInfo } from "@/data/mock";
+import { GUIDES } from "@/lib/site";
 import { SectionHeader } from "@/components/ui/primitives";
 
 const icons = { TWK: BookMarked, TIU: Brain, TKP: HeartHandshake };
@@ -41,6 +43,15 @@ export function SubtestCards() {
           );
         })}
       </div>
+      <ul className="mt-8 flex flex-col items-center justify-center gap-x-8 gap-y-3 sm:flex-row sm:flex-wrap">
+        {Object.values(GUIDES).map((g) => (
+          <li key={g.path}>
+            <Link href={g.path} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
+              {g.label} <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

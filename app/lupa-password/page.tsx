@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ForgotPasswordForm } from "@/components/auth/PasswordForms";
 
-export const metadata: Metadata = { title: "Lupa Password | TryoutApp" };
+export const metadata: Metadata = { title: "Lupa Password | TryoutApp", robots: { index: false } };
 
 export default function LupaPasswordPage() {
   return (

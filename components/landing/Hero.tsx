@@ -80,7 +80,7 @@ export function Hero() {
             Siap Lolos SKD CPNS dengan Latihan yang Tepat
           </h1>
           <p className="mt-6 max-w-md text-sm leading-relaxed text-muted sm:text-base">
-            Latihan TWK, TIU, dan TKP dengan tampilan seperti CAT BKN. Setiap soal dilengkapi pembahasan dan cara cepat
+            Tryout SKD CPNS online untuk TWK, TIU, dan TKP dengan tampilan seperti CAT BKN. Setiap soal dilengkapi pembahasan dan cara cepat
             menjawab, sesuai kisi-kisi SKD 2026.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">

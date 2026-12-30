@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { CtaButton } from "@/components/ui/Button";
 import { EXAM_FORMAT } from "@/lib/exam-format";
+import { GUIDES } from "@/lib/site";
 import { AnalyticsSwitch } from "@/components/layout/Analytics";
 import { LegalLink } from "@/components/legal/LegalModal";
 
@@ -23,7 +24,9 @@ export function Footer() {
           <Logo light />
           <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300">
             <Link href="/#tryout" className="hover:text-white">Tryout</Link>
-            <Link href="/#materi" className="hover:text-white">Materi SKD</Link>
+            {Object.values(GUIDES).map((g) => (
+              <Link key={g.path} href={g.path} className="hover:text-white">{g.label}</Link>
+            ))}
             <Link href="/#faq" className="hover:text-white">FAQ</Link>
             <Link href="/dashboard" className="hover:text-white">Dashboard</Link>
           </nav>
