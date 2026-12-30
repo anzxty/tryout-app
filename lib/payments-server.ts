@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { PAYMENT_METHOD, getTransactionStatus, toOrderStatus, type OrderStatus, type TransactionStatus } from "@/lib/midtrans";
+import { getTransactionStatus, isPayPageUrl, toOrderStatus, type OrderStatus, type TransactionStatus } from "@/lib/midtrans";
 import { sendReceipt } from "@/lib/receipt-email";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -13,18 +13,24 @@ export async function settleFromMidtrans(orderId: string): Promise<OrderStatus |
 
 export async function settle(orderId: string, tx: TransactionStatus | null): Promise<OrderStatus | null> {
   if (!tx) return null;
-  const status = toOrderStatus(tx.transaction_status, tx.fraud_status);
+  let status = toOrderStatus(tx.transaction_status, tx.fraud_status);
+  let providerStatus = tx.transaction_status ?? null;
   if (status === "pending") return "pending";
-  // On Midtrans' page the buyer can try another method after a refusal, so the order must stay open.
-  if (status === "failed" && PAYMENT_METHOD === "snap") return "pending";
   const db = createAdminClient();
   // Read first: only the change from unpaid to paid sends the receipt, not every later confirmation.
-  const { data: before } = status === "paid" ? await db.from("orders").select("status").eq("id", orderId).maybeSingle() : { data: null };
+  const { data: before, error: readError } = await db.from("orders").select("status, qr_url").eq("id", orderId).maybeSingle();
+  if (readError && status !== "paid") throw readError;
+  if (status === "failed") {
+    // On Midtrans' page the buyer can try another method after a refusal, so the order must stay open.
+    if (isPayPageUrl(before?.qr_url)) return "pending";
+    // A QRIS code is only cancelled to make room for another payment (lib/open-payment.ts): closed, not refused.
+    if (tx.transaction_status === "cancel") [status, providerStatus] = ["expired", "closed"];
+  }
   const { data, error } = await db.rpc("fulfil_order", {
     p_order: orderId,
     p_ref: tx.transaction_id ?? null,
     p_status: status,
-    p_provider_status: tx.transaction_status ?? null,
+    p_provider_status: providerStatus,
     // The database refuses to unlock when this is less than the order's price (0 when missing).
     p_amount: Number(tx.gross_amount) || 0,
   });

@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 /**
- * Midtrans payments: its hosted payment page (Snap, the default) or our own QR (Core API: GoPay or QRIS).
+ * Midtrans payments: a QRIS code on our own page (Core API). In production that needs Core API and GoPay
+ * Dynamic QRIS, both activated by Midtrans. Orders from before QRIS used Midtrans' payment page (Snap):
+ * those can still be recognised and closed.
  * Server code only: it reads MIDTRANS_SERVER_KEY.
  * Sandbox until MIDTRANS_IS_PRODUCTION=true (then also use the production Server Key).
  */
@@ -29,8 +31,7 @@ export function midtransSetup() {
   const raw = (name: string) => process.env[name] ?? "";
   return {
     mode: MIDTRANS_IS_PRODUCTION ? "production" : "sandbox",
-    method: PAYMENT_METHOD,
-    api: PAYMENT_METHOD === "snap" ? SNAP_URL : BASE_URL,
+    api: BASE_URL,
     serverKey: keyKind(SERVER_KEY),
     signatureKey: isSignatureKeySet() ? "set" : "not set (uses server key)",
     trimmed: ["MIDTRANS_SERVER_KEY", "MIDTRANS_SIGNATURE_KEY", "MIDTRANS_IS_PRODUCTION"].filter((n) => raw(n) !== raw(n).trim()),
@@ -39,25 +40,6 @@ export function midtransSetup() {
 export const MIDTRANS_IS_PRODUCTION = (process.env.MIDTRANS_IS_PRODUCTION ?? "").trim().toLowerCase() === "true";
 const BASE_URL = MIDTRANS_IS_PRODUCTION ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
 const SNAP_URL = MIDTRANS_IS_PRODUCTION ? "https://app.midtrans.com" : "https://app.sandbox.midtrans.com";
-
-/** Our own QR through Core API. */
-export type QrMethod = "gopay" | "qris";
-export type PaymentMethod = "snap" | QrMethod;
-
-/**
- * snap (default): Midtrans' payment page. On a computer we show a QR that opens it on the phone, where
- * GoPay works through the app link; bank transfer works on any device.
- * gopay / qris: our own QR. In production both need Core API activated at Midtrans, and the QR needs
- * GoPay Dynamic QRIS active.
- */
-export function paymentMethod(value: string | undefined): PaymentMethod {
-  const v = (value ?? "").trim().toLowerCase();
-  return v === "gopay" || v === "qris" ? v : "snap";
-}
-export const PAYMENT_METHOD = paymentMethod(process.env.MIDTRANS_PAYMENT_METHOD);
-
-/** Minutes Midtrans' payment page stays payable: long enough for a bank transfer. */
-export const PAGE_EXPIRY_MINUTES = 60;
 
 /** Minutes a QR code stays payable. */
 export const QR_EXPIRY_MINUTES = 15;
@@ -81,8 +63,6 @@ export interface ChargeInput {
 export interface Charge {
   transactionId: string;
   qrUrl: string;
-  /** Opens the GoPay app on a phone (GoPay charges only). */
-  deeplinkUrl: string | null;
   expiresAt: string;
 }
 
@@ -102,18 +82,18 @@ export function buyerName(name: unknown): string {
   return Array.from(clean).slice(0, 50).join("").trim();
 }
 
-/** Request body for a GoPay or QRIS charge. gross_amount equals the single item's price. */
-export function chargeBody(input: ChargeInput, method: QrMethod) {
+/** Request body for a QRIS charge. gross_amount equals the single item's price. */
+export function chargeBody(input: ChargeInput) {
   const name = buyerName(input.name);
   return {
-    payment_type: method,
+    payment_type: "qris",
     transaction_details: { order_id: input.orderId, gross_amount: input.amount },
     item_details: [{ id: input.itemId, price: input.amount, quantity: 1, name: input.itemName.slice(0, 50) }],
     customer_details: {
       ...(name ? { first_name: name } : {}),
       ...(input.email ? { email: input.email } : {}),
     },
-    ...(method === "qris" ? { qris: { acquirer: "gopay" } } : { gopay: { enable_callback: false } }),
+    qris: { acquirer: "gopay" },
     custom_expiry: { expiry_duration: QR_EXPIRY_MINUTES, unit: "minute" },
   };
 }
@@ -133,11 +113,10 @@ export function parseCharge(res: ChargeResponse, now = Date.now()): Charge {
   }
   const action = res.actions?.find((a) => a.name === "generate-qr-code") ?? res.actions?.find((a) => a.name.startsWith("generate-qr-code"));
   if (!action) throw new MidtransError("Midtrans tidak mengirim kode QR");
-  const deeplinkUrl = res.actions?.find((a) => a.name === "deeplink-redirect")?.url ?? null;
   const expiresAt = res.expiry_time
     ? new Date(`${res.expiry_time.replace(" ", "T")}+07:00`).toISOString()
     : new Date(now + QR_EXPIRY_MINUTES * 60_000).toISOString();
-  return { transactionId: res.transaction_id, qrUrl: action.url, deeplinkUrl, expiresAt };
+  return { transactionId: res.transaction_id, qrUrl: action.url, expiresAt };
 }
 
 /** Our order status for a Midtrans transaction status. */
@@ -187,45 +166,15 @@ async function call<T>(path: string, init?: RequestInit, base = BASE_URL): Promi
   return body;
 }
 
-export async function createCharge(input: ChargeInput, method: QrMethod): Promise<Charge> {
-  return parseCharge(await call<ChargeResponse>("/v2/charge", { method: "POST", body: JSON.stringify(chargeBody(input, method)) }));
-}
-
-/** Midtrans wants WIB (GMT+7) as "YYYY-MM-DD HH:MM:SS +0700". */
-const wib = (ms: number) => `${new Date(ms + 7 * 3_600_000).toISOString().slice(0, 19).replace("T", " ")} +0700`;
-
-/**
- * Request body for a payment page. No enabled_payments: the page shows the methods switched on in
- * Midtrans → Settings → Snap Checkout. finishUrl is where the buyer lands afterwards.
- */
-export function payPageBody(input: ChargeInput, finishUrl: string, now = Date.now()) {
-  const { transaction_details, item_details, customer_details } = chargeBody(input, "gopay");
-  return {
-    transaction_details,
-    item_details,
-    customer_details,
-    gopay: { enable_callback: true, callback_url: finishUrl },
-    callbacks: { finish: finishUrl },
-    // start_time: without it the time only starts once a method is chosen, later than our countdown.
-    expiry: { start_time: wib(now), duration: PAGE_EXPIRY_MINUTES, unit: "minute" },
-    page_expiry: { duration: PAGE_EXPIRY_MINUTES, unit: "minute" },
-  };
-}
-
-/** Creates Midtrans' payment page for an order. Midtrans has no transaction yet: that starts when the buyer picks a method. */
-export async function createPayPage(input: ChargeInput, finishUrl: string): Promise<{ payUrl: string; expiresAt: string }> {
-  const now = Date.now();
-  const res = await call<{ redirect_url?: string }>(
-    "/snap/v1/transactions",
-    { method: "POST", body: JSON.stringify(payPageBody(input, finishUrl, now)) },
-    SNAP_URL,
-  );
-  if (!res.redirect_url) throw new MidtransError("Midtrans tidak mengirim halaman pembayaran");
-  return { payUrl: res.redirect_url, expiresAt: new Date(now + PAGE_EXPIRY_MINUTES * 60_000).toISOString() };
+export async function createCharge(input: ChargeInput): Promise<Charge> {
+  return parseCharge(await call<ChargeResponse>("/v2/charge", { method: "POST", body: JSON.stringify(chargeBody(input)) }));
 }
 
 /** Whether a stored link is a payment page of the environment (sandbox or production) we run in. */
 export const isPayPageUrl = (url: string | null | undefined): url is string => Boolean(url?.startsWith(`${SNAP_URL}/`));
+
+/** Whether a stored link is a QR image at Midtrans, in the environment we run in. */
+export const isQrImageUrl = (url: string | null | undefined): url is string => Boolean(url?.startsWith(`${BASE_URL}/`));
 
 /** Closes a payment page so it can no longer be paid. False when Midtrans refuses. */
 export async function cancelPayPage(payUrl: string): Promise<boolean> {

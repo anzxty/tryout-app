@@ -16,19 +16,20 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!user) return NextResponse.json({ error: "Silakan masuk dulu" }, { status: 401 });
 
   // Row level security: only the owner's order comes back.
-  const { data: order } = await supabase.from("orders").select("id, status, item, plan, amount, provider, provider_status").eq("id", id).maybeSingle();
+  const { data: order } = await supabase.from("orders").select("id, status, item, plan, amount, provider, provider_status, expires_at").eq("id", id).maybeSingle();
   if (!order) return NextResponse.json({ error: "Pesanan tidak ditemukan" }, { status: 404 });
 
   let status: string = order.status;
-  let started = false;
+  let closed = order.provider_status === "closed";
   if (order.provider === "midtrans" && status !== "paid") {
     try {
       const settled = await settleFromMidtrans(id);
-      started = settled === "pending"; // Midtrans only knows the order once a method was picked
       if (settled && settled !== "pending") status = settled;
+      // Ended before its time was up: replaced by another payment a moment ago.
+      if (settled === "expired" && order.expires_at && new Date(order.expires_at).getTime() > Date.now()) closed = true;
     } catch (e) {
       console.error("Midtrans status check failed", e);
     }
   }
-  return NextResponse.json({ status, item: order.item, plan: order.plan, amount: order.amount, started, closed: status !== "paid" && order.provider_status === "closed" });
+  return NextResponse.json({ status, item: order.item, plan: order.plan, amount: order.amount, closed: status !== "paid" && closed });
 }

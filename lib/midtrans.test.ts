@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { MidtransError, chargeBody, parseCharge, payPageBody, paymentMethod, toOrderStatus, verifySignature } from "./midtrans";
+import { MidtransError, chargeBody, parseCharge, toOrderStatus, verifySignature } from "./midtrans";
 
 const KEY = "SB-Mid-server-TEST";
 const sign = (order: string, code: string, amount: string) =>
@@ -45,44 +45,14 @@ describe("toOrderStatus", () => {
 describe("chargeBody", () => {
   const input = { orderId: "o1", amount: 15000, itemId: "tryout_tambahan", itemName: "Soal tambahan", email: "a@b.id" };
 
-  it("builds a GoPay charge", () => {
-    const body = chargeBody(input, "gopay");
-    expect(body.payment_type).toBe("gopay");
-    expect(body).toMatchObject({ gopay: { enable_callback: false } });
-    expect(body).not.toHaveProperty("qris");
-  });
-
   it("builds a QRIS charge whose total equals the item price", () => {
-    const body = chargeBody(input, "qris");
+    const body = chargeBody(input);
     expect(body.payment_type).toBe("qris");
     expect(body).toMatchObject({ qris: { acquirer: "gopay" } });
     expect(body.transaction_details).toEqual({ order_id: "o1", gross_amount: 15000 });
     expect(body.item_details).toEqual([{ id: "tryout_tambahan", price: 15000, quantity: 1, name: "Soal tambahan" }]);
     expect(body.customer_details).toEqual({ email: "a@b.id" });
     expect(body.custom_expiry).toEqual({ expiry_duration: 15, unit: "minute" });
-  });
-});
-
-describe("payPageBody", () => {
-  it("charges the order's price and closes together with our countdown", () => {
-    const body = payPageBody(
-      { orderId: "o1", amount: 15000, itemId: "tryout-tambahan", itemName: "Soal tambahan" },
-      "https://tryoutapp.id/pembayaran/selesai",
-      Date.UTC(2026, 11, 23, 18, 30, 5),
-    );
-    expect(body.transaction_details).toEqual({ order_id: "o1", gross_amount: 15000 });
-    expect(body.expiry).toEqual({ start_time: "2026-12-24 01:30:05 +0700", duration: 60, unit: "minute" });
-    expect(body.callbacks.finish).toBe("https://tryoutapp.id/pembayaran/selesai");
-    expect(body).not.toHaveProperty("enabled_payments");
-  });
-});
-
-describe("paymentMethod", () => {
-  it("uses Midtrans' payment page unless our own QR is switched on", () => {
-    expect(paymentMethod(undefined)).toBe("snap");
-    expect(paymentMethod("something else")).toBe("snap");
-    expect(paymentMethod(" QRIS ")).toBe("qris");
-    expect(paymentMethod("gopay")).toBe("gopay");
   });
 });
 
@@ -101,14 +71,8 @@ describe("parseCharge", () => {
     expect(c).toEqual({
       transactionId: "tx-1",
       qrUrl: "https://api.sandbox.midtrans.com/v2/qris/x/qr-code",
-      deeplinkUrl: null,
       expiresAt: "2026-12-08T03:15:00.000Z",
     });
-  });
-
-  it("keeps GoPay's app link", () => {
-    const c = parseCharge({ ...ok, actions: [...ok.actions, { name: "deeplink-redirect", url: "gojek://gopay/merchanttransfer?tref=x" }] });
-    expect(c.deeplinkUrl).toBe("gojek://gopay/merchanttransfer?tref=x");
   });
 
   it("falls back to 15 minutes when Midtrans sends no expiry", () => {

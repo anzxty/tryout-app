@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getPlan } from "@/data/plans";
-import { MIDTRANS_IS_PRODUCTION, MidtransError, PAYMENT_METHOD, QRIS_SIMULATOR_URL, cancelPayPage, cancelTransaction, createCharge, createPayPage, isMidtransConfigured, isPayPageUrl, midtransSetup, type PaymentMethod } from "@/lib/midtrans";
+import { MIDTRANS_IS_PRODUCTION, MidtransError, QRIS_SIMULATOR_URL, cancelTransaction, createCharge, isMidtransConfigured, midtransSetup } from "@/lib/midtrans";
 import { closeAll, openOrders, resolveOpenPayment, type Item, type OpenOrder } from "@/lib/open-payment";
 import { isSameOrigin } from "@/lib/payments-server";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
@@ -8,18 +8,13 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** What the checkout page gets back: Midtrans' payment page (snap) or the QR image (gopay, qris). */
+/** What the checkout page gets back. */
 export interface PaymentStart {
   orderId: string;
   amount: number;
-  method: PaymentMethod;
-  payUrl: string | null;
-  qrUrl: string | null;
-  /** GoPay only: opens the GoPay app on a phone. */
-  deeplinkUrl: string | null;
+  /** Image of the QRIS code, at Midtrans. */
+  qrUrl: string;
   expiresAt: string;
-  /** The buyer already picked a method on Midtrans' page; changing it means cancelling this payment. */
-  started: boolean;
   sandbox: boolean;
   simulatorUrl: string | null;
 }
@@ -41,7 +36,7 @@ interface Order {
   expires_at?: string | null;
 }
 
-/** Another tab is creating this order's payment page: Midtrans refuses two requests for one order at once. */
+/** Another tab is creating this order's code: Midtrans refuses two requests for one order at once. */
 async function waitForPage(supabase: Awaited<ReturnType<typeof createClient>>, id: string) {
   for (let i = 0; i < 20; i++) {
     await new Promise((r) => setTimeout(r, 400));
@@ -51,16 +46,12 @@ async function waitForPage(supabase: Awaited<ReturnType<typeof createClient>>, i
   return { pay_url: null, expires_at: null };
 }
 
-/** The checkout page's view of an order whose page or QR is at `url`. */
-const paymentStart = (o: { id: string; amount: number }, url: string, expiresAt: string, started = false, deeplinkUrl: string | null = null): PaymentStart => ({
+/** The checkout page's view of an order whose QR image is at `qrUrl`. */
+const paymentStart = (o: { id: string; amount: number }, qrUrl: string, expiresAt: string): PaymentStart => ({
   orderId: o.id,
   amount: o.amount,
-  method: isPayPageUrl(url) ? "snap" : PAYMENT_METHOD,
-  payUrl: isPayPageUrl(url) ? url : null,
-  qrUrl: isPayPageUrl(url) ? null : url,
-  deeplinkUrl,
+  qrUrl,
   expiresAt,
-  started,
   sandbox: !MIDTRANS_IS_PRODUCTION,
   simulatorUrl: MIDTRANS_IS_PRODUCTION ? null : QRIS_SIMULATOR_URL,
 });
@@ -77,7 +68,7 @@ const blockedBy = (o: OpenOrder) =>
 
 const failed = () => NextResponse.json({ error: "Kode pembayaran gagal dibuat. Coba lagi sebentar lagi." }, { status: 502 });
 
-/** Starts a payment: a pending order (price set by the database) and a Midtrans payment page or QR charge. */
+/** Starts a payment: a pending order (price set by the database) and a QRIS code for it. */
 export async function POST(request: NextRequest) {
   if (!isMidtransConfigured() || !isAdminClientConfigured()) {
     return NextResponse.json({ error: "Pembayaran belum dikonfigurasi" }, { status: 503 });
@@ -97,22 +88,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Akun ini masuk di perangkat lain. Silakan masuk lagi." }, { status: 401 });
   }
 
-  const body = ((await request.json().catch(() => null)) ?? {}) as { item?: unknown; plan?: unknown; change?: unknown };
+  const body = ((await request.json().catch(() => null)) ?? {}) as { item?: unknown; plan?: unknown };
   const item = body.item === "tryout_tambahan" ? "tryout_tambahan" : "plan";
   const plan = item === "plan" && (body.plan === "persiapan" || body.plan === "lengkap") ? body.plan : null;
   if (item === "plan" && !plan) return NextResponse.json({ error: "Pesanan tidak valid" }, { status: 409 });
 
   // Only one payment may be open: show the running one again, or close it before making a new one.
   try {
-    const open = await resolveOpenPayment(user.id, item, plan, body.change === true);
+    const open = await resolveOpenPayment(user.id, item, plan);
     if (open.kind === "blocked") return blockedBy(open.order);
-    if (open.kind === "show") return NextResponse.json(paymentStart(open.order, open.order.qr_url ?? "", open.order.expires_at ?? "", open.started));
+    if (open.kind === "show") return NextResponse.json(paymentStart(open.order, open.order.qr_url ?? "", open.order.expires_at ?? ""));
   } catch (e) {
     console.error("Open payment check failed", e instanceof MidtransError ? e.message : e, midtransSetup());
     return failed();
   }
 
-  // Another tab may be making the same order right now: wait for its page instead of making a second one.
+  // Another tab may be making the same order right now: wait for its code instead of making a second one.
   const createOrder = (reuse: boolean) => supabase.rpc("create_order", { p_item: item, p_plan: plan, p_reuse: reuse });
   let { data: order, error } = await createOrder(true);
   if (order?.reused) {
@@ -146,28 +137,23 @@ export async function POST(request: NextRequest) {
       email: user.email,
       name: (user.user_metadata?.full_name as string | undefined) ?? null,
     };
-    const charge =
-      PAYMENT_METHOD === "snap"
-        ? { ...(await createPayPage(input, new URL("/pembayaran/selesai", request.headers.get("origin") ?? request.nextUrl.origin).toString())), transactionId: null, qrUrl: null, deeplinkUrl: null }
-        : { ...(await createCharge(input, PAYMENT_METHOD)), payUrl: null };
+    const { qrUrl, transactionId, expiresAt } = await createCharge(input);
     const { error: attachError } = await admin.rpc("attach_charge", {
       p_order: o.id,
-      p_ref: charge.transactionId,
-      p_qr_url: charge.payUrl ?? charge.qrUrl,
-      p_expires: charge.expiresAt,
+      p_ref: transactionId,
+      p_qr_url: qrUrl,
+      p_expires: expiresAt,
     });
     if (attachError) throw attachError;
-    const url = charge.payUrl ?? charge.qrUrl;
 
-    // attach_charge skips an order that a newer one replaced meanwhile: then this page must not be used.
+    // attach_charge skips an order that a newer one replaced meanwhile: then this code must not be used.
     const { data: saved, error: savedError } = await admin.from("orders").select("qr_url").eq("id", o.id).single();
-    if (savedError || saved.qr_url !== url) {
-      if (charge.payUrl) await cancelPayPage(charge.payUrl);
-      else await cancelTransaction(o.id);
+    if (savedError || saved.qr_url !== qrUrl) {
+      await cancelTransaction(o.id);
       if (savedError) throw savedError;
       return NextResponse.json({ error: "Pembayaran lain baru saja dibuka di tab atau perangkat lain." }, { status: 409 });
     }
-    return NextResponse.json(paymentStart(o, url, charge.expiresAt, false, charge.deeplinkUrl));
+    return NextResponse.json(paymentStart(o, qrUrl, expiresAt));
   } catch (e) {
     await fail("charge_error");
     console.error("Midtrans charge failed", e instanceof MidtransError ? e.message : e, midtransSetup());

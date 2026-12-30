@@ -1,7 +1,7 @@
 import { getPlan } from "@/data/plans";
 import { EXTRA_TRYOUT_PRICE } from "@/data/catalog";
 import { isPlanId } from "@/lib/plan";
-import { cancelPayPage, cancelTransaction, getTransactionStatus, isPayPageUrl, toOrderStatus } from "@/lib/midtrans";
+import { cancelPayPage, cancelTransaction, getTransactionStatus, isPayPageUrl, isQrImageUrl, toOrderStatus } from "@/lib/midtrans";
 import { settle } from "@/lib/payments-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -24,8 +24,6 @@ export interface OpenOrder {
 
 /** No payment lives longer than an hour; a day leaves room for a late answer from Midtrans. */
 const LOOKBACK_MS = 24 * 3_600_000;
-/** A page with less time left than this is replaced instead of shown again. */
-const MIN_LEFT_MS = 10 * 60_000;
 
 /** Orders whose payment page or QR was handed out and that are neither paid nor known to be closed. */
 export async function openOrders(userId: string, exceptId?: string): Promise<OpenOrder[]> {
@@ -95,18 +93,18 @@ async function currentPrice(userId: string, item: Item, plan: string | null): Pr
 }
 
 export type Resolution =
-  /** Show this payment again. started: the buyer already picked a method on it. */
-  | { kind: "show"; order: OpenOrder; started: boolean }
+  /** Show this payment again. */
+  | { kind: "show"; order: OpenOrder }
   /** Another payment is still running and cannot be closed. */
   | { kind: "blocked"; order: OpenOrder }
   | { kind: "none" };
 
 /** Before starting a payment: reuse the open one for the same purchase, close everything else. */
-export async function resolveOpenPayment(userId: string, item: Item, plan: string | null, change: boolean): Promise<Resolution> {
+export async function resolveOpenPayment(userId: string, item: Item, plan: string | null): Promise<Resolution> {
   const orders = await openOrders(userId);
   if (!orders.length) return { kind: "none" };
   const price = await currentPrice(userId, item, plan);
-  let keep: { order: OpenOrder; started: boolean } | null = null;
+  let keep: OpenOrder | null = null;
   const others: OpenOrder[] = [];
   for (const o of orders) {
     const same = o.item === item && o.plan === plan && o.amount === price;
@@ -116,12 +114,13 @@ export async function resolveOpenPayment(userId: string, item: Item, plan: strin
     }
     const p = await phase(o.id);
     // Paid while nobody was looking: the page shows it and moves on to the success page.
-    if (p === "paid") return { kind: "show", order: o, started: true };
+    if (p === "paid") return { kind: "show", order: o };
     const left = o.expires_at ? new Date(o.expires_at).getTime() - Date.now() : 0;
-    if (!change && ((p === "started" && left > 0) || (p === "untouched" && left > MIN_LEFT_MS))) keep = { order: o, started: p === "started" };
+    // A payment page from before QRIS is closed and replaced by a code.
+    if (p === "started" && left > 0 && isQrImageUrl(o.qr_url)) keep = o;
     else others.push(o);
   }
   const stuck = await closeAll(others);
-  if (keep) return { kind: "show", ...keep };
+  if (keep) return { kind: "show", order: keep };
   return stuck.length ? { kind: "blocked", order: stuck[0] } : { kind: "none" };
 }

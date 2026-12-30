@@ -36,14 +36,14 @@ Selama situs belum siap, setiap halaman di **tryoutapp.id** meminta satu kata sa
 
 ## Pembayaran (Midtrans)
 
-Checkout memakai **halaman pembayaran Midtrans (Snap)**. Di komputer, halaman menampilkan kode QR yang dipindai dengan kamera HP; HP membuka halaman Midtrans, lalu pembeli membayar lewat aplikasi GoPay atau transfer bank. Metode yang tampil diatur di Midtrans → Settings → Snap Checkout. `MIDTRANS_PAYMENT_METHOD=gopay` atau `qris` mengganti ke kode QR pembayaran di halaman kita sendiri (Core API); di produksi itu butuh aktivasi Core API dan GoPay Dynamic QRIS dari Midtrans. Halaman checkout menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout menampilkan pesan bahwa pembayaran belum tersedia.
+Checkout memakai **QRIS** (Core API): kode tampil di halaman kita selama 15 menit dan bisa dibayar dari aplikasi bank atau e-wallet mana pun. Di HP, pembeli mengunduh kodenya lalu memilihnya dari galeri di aplikasi pembayaran. Di produksi butuh aktivasi Core API dan GoPay Dynamic QRIS dari Midtrans; tanpa itu pembayaran gagal dibuat. Hanya satu pembayaran per pembeli yang bisa terbuka. Halaman checkout menunggu; pesanan hanya menjadi lunas di server, setelah server bertanya langsung ke Midtrans (status API) atau menerima notifikasi bertanda tangan. Harga dihitung di database (`create_order`), bukan dari browser. `fulfil_order` hanya bisa dipanggil server (service_role) dan aman dipanggil berulang. Tanpa kunci Midtrans, checkout menampilkan pesan bahwa pembayaran belum tersedia.
 
-**Variabel (server saja, jangan pernah di-commit):** `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_PAYMENT_METHOD` (opsional), `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Isi di `.env.local` dan di Vercel → Settings → Environment Variables, lalu Redeploy.
+**Variabel (server saja, jangan pernah di-commit):** `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_IS_PRODUCTION`, `SUPABASE_SERVICE_ROLE_KEY` (lihat `.env.example`). Isi di `.env.local` dan di Vercel → Settings → Environment Variables, lalu Redeploy.
 
 **Sandbox (uji coba):**
 1. Dashboard Midtrans, pilih lingkungan **Sandbox** → Settings → Access Keys → salin Server Key (`SB-Mid-server-…`).
 2. Settings → Configuration → Payment Notification URL: `https://tryoutapp.id/api/midtrans/notification` (rute ini dilewatkan dari kata sandi akses).
-3. Beli paket atau soal tambahan, pindai kode QR dengan kamera HP, pilih bank di halaman Midtrans, lalu bayar nomor VA-nya di [simulator Midtrans](https://simulator.sandbox.midtrans.com). Halaman checkout lanjut sendiri ke halaman sukses.
+3. Tekan **Salin URL QR** di checkout, lalu bayar di [simulator QRIS](https://simulator.sandbox.midtrans.com/v2/qris/index). Halaman checkout lanjut sendiri ke halaman sukses.
 
 **Go-live:** setelah akun merchant disetujui, buat Server Key produksi (Settings → Access Keys → Generate server key; izin **Snap Checkout: Write** dan **Core API: Write**, dan di Capability **Cancel transaction: Write**, lainnya None) dan isi ke `MIDTRANS_SERVER_KEY`. Isi `MIDTRANS_SIGNATURE_KEY` dengan **Signature Secret Key** dari halaman yang sama: sejak 28 Okt 2026 Midtrans menandatangani notifikasi dengan kunci itu, bukan Server Key. Set `MIDTRANS_IS_PRODUCTION=true`, lalu isi Notification URL di dashboard produksi. Fungsi demo pembayaran sudah dihapus (migration 0015).
 
@@ -62,7 +62,7 @@ Buka http://localhost:3000.
 |---|---|
 | `/` | Landing page, CTA ke tryout gratis |
 | `/dashboard` | Dashboard pengguna: riwayat skor, katalog Tryout SKD #1–#13 & latihan per kategori (terkunci sesuai paket), pilihan paket |
-| `/checkout/[plan]` | Pembayaran lewat Midtrans (GoPay di HP atau transfer bank); paket aktif setelah server mengonfirmasi pembayaran (`fulfil_order`) |
+| `/checkout/[plan]` | Pembayaran dengan QRIS lewat Midtrans; paket aktif setelah server mengonfirmasi pembayaran (`fulfil_order`) |
 | `/checkout/sukses` | Konfirmasi paket aktif |
 | `/pembayaran/selesai` | Tujuan setelah halaman Midtrans (publik, karena HP pembeli sering belum masuk): lanjut ke halaman sukses, atau minta kembali ke komputer |
 
